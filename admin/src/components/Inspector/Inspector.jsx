@@ -135,17 +135,17 @@ function Inspector({
         </div>
         {isDocument ? (
           <div className="inspector__actions">
-            <button type="button" title="Duplicate" onClick={onDuplicateRecord}>
+            {onDuplicateRecord && <button type="button" title="Duplicate" onClick={onDuplicateRecord}>
               <Copy size={14} />
-            </button>
-            <button
+            </button>}
+            {onDeleteRecord && <button
               type="button"
               className="danger"
               title={`Delete ${collection.label_singular}`}
               onClick={onDeleteRecord}
             >
               <Trash2 size={14} />
-            </button>
+            </button>}
           </div>
         ) : (
           <div className="inspector__actions">

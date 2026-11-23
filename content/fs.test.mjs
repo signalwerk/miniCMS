@@ -491,3 +491,18 @@ slots: {}
     /must be a regular file/
   );
 });
+
+test('filesystem singletons stay empty without side effects and reject multiple stored records', async (t) => {
+  const root=await fixture(t);
+  const config=configuration.replace('  notes:\n    folder:', '  notes:\n    singleton: true\n    folder:');
+  await writeFile(path.join(root,'cms.config.yml'),config,'utf8');
+  const empty=await createFilesystemContentAdapter({projectRoot:root});
+  assert.equal(await empty.getSingleton('notes'),null);
+  await mkdir(path.join(root,'content/notes'),{recursive:true});
+  for (const [index,id] of [HOME_ID,SECOND_ID].entries()) {
+    await writeFile(path.join(root,'content/notes',`${id}.yml`),`id: ${id}\ntype: note\norder: 0\nproperties:\n  title: Global\nslots: {}\n`);
+    const adapter=await createFilesystemContentAdapter({projectRoot:root});
+    if(index===0) assert.equal((await adapter.getSingleton('notes')).item.id,id);
+    else await assert.rejects(adapter.getSingleton('notes'),/at most one/);
+  }
+});

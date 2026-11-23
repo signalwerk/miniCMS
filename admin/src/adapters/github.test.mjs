@@ -91,7 +91,8 @@ function makeGitHubFixture({
   additionalRecords = [],
   suppliedRecord,
   blobSourcesBySha = {},
-  configureConfig
+  configureConfig,
+  missingFolders = []
 } = {}) {
   const config = fixtureConfig();
   configureConfig?.(config);
@@ -137,6 +138,9 @@ function makeGitHubFixture({
       return json(
         repositoryFile("cms.config.yml", dumpYaml(config), loadedConfigSha)
       );
+    }
+    if (method === "GET" && missingFolders.some(folder => url.pathname.endsWith(`/contents/${folder}`))) {
+      return json({ message: "Not Found" }, 404);
     }
     if (method === "GET" && url.pathname.endsWith("/contents/content/pages")) {
       return json(records.map((entry) => ({
@@ -1311,4 +1315,43 @@ test("adapter factory uses GitHub configuration", async () => {
   });
   assert.equal(githubAdapter.name, "connectors");
   assert.match(githubAdapter.label, /signalwerk\/example/);
+});
+
+test('GitHub singletons reject second creates, deletion and filename renaming without commits', async () => {
+  const {adapter,calls} = makeGitHubFixture({configureConfig(config) {
+    config.collections.pages.singleton=true;
+    delete config.collections.pages.slug;
+  }});
+  await adapter.config();
+  for (const action of [
+    () => adapter.create('pages',{id:'secondpage00001',type:'page',order:1,properties:{title:'Second'},slots:{}}),
+    () => adapter.remove('pages',HOME_ID),
+    () => adapter.rename('pages',HOME_ID)
+  ]) await assert.rejects(action, {status:409});
+  assert.equal(calls.some(call=>call.method==='POST'&&call.path.includes('/git/')),false);
+});
+
+test('GitHub singleton conversion validates cardinality against the commit snapshot', async () => {
+  const second={id:'secondpage00001',type:'page',order:1,properties:{title:'Second'},slots:{}};
+  const {adapter,calls} = makeGitHubFixture({additionalRecords:[second],treeEntries:[
+    {path:'cms.config.yml',type:'blob',sha:'config-sha',mode:'100644'},
+    {path:`content/pages/${HOME_STEM}.yml`,type:'blob',sha:'home-sha',mode:'100644'},
+    {path:'content/pages/second-secondpage00001.yml',type:'blob',sha:'second-sha',mode:'100644'}
+  ]});
+  const config=await adapter.config();
+  config.collections.pages.singleton=true;delete config.collections.pages.slug;
+  await assert.rejects(adapter.saveConfig(config), /at most one/);
+  assert.equal(calls.some(call=>call.method==='POST'&&call.path.includes('/git/')),false);
+});
+
+test('GitHub singleton first save creates an ID-named file against the checked parent commit', async () => {
+  const {adapter,trees} = makeGitHubFixture({missingFolders:['content/header'],configureConfig(config) {
+    config.collections.header={singleton:true,folder:'content/header',extension:'yml',node_type:'page'};
+  }});
+  await adapter.config();
+  const record={id:'globalheader001',type:'page',order:0,properties:{title:'Header'},slots:{}};
+  const result=await adapter.create('header',record);
+  assert.equal(result.item.id,record.id);
+  assert.equal(result.item.filename,record.id);
+  assert(trees.flat().some(entry=>entry.path===`content/header/${record.id}.yml`));
 });

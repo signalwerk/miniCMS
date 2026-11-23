@@ -1,3 +1,8 @@
+export {
+  isSingletonCollection,
+  validateCollectionCardinality,
+  assertCollectionOperation
+} from "./singleton.js";
 import yaml from "js-yaml";
 import { ID_PATTERN } from "./id.js";
 import {
@@ -1363,6 +1368,18 @@ function validateConfig(config, status = 500, { source = false } = {}) {
     assertKey(collectionName, `Collection "${collectionName}"`);
     if (!isMapping(collection)) {
       fail(`Collection "${collectionName}" must be a mapping.`);
+    }
+    if (collection.singleton !== undefined && typeof collection.singleton !== "boolean") {
+      fail(`Collection "${collectionName}" singleton must be a boolean.`);
+    }
+    if (collection.singleton === true) {
+      if (collection.hierarchy?.enabled || collection.slug !== undefined) {
+        fail(`Singleton collection "${collectionName}" cannot define hierarchy or a filename pattern.`);
+      }
+      if (Array.isArray(collection.allowed_types) &&
+          (collection.allowed_types.length !== 1 || collection.allowed_types[0] !== collection.node_type)) {
+        fail(`Singleton collection "${collectionName}" must use one document type.`);
+      }
     }
     if (
       collection.slug !== undefined &&

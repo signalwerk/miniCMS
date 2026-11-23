@@ -1049,3 +1049,14 @@ test("never overwrites an unaliased remote definition or deletes an unlinked one
   assert.ok(planned.remoteConfigs.central.collections.galleries);
   assert.ok(planned.remoteConfigs.central.node_types.gallery);
 });
+
+test('remote singleton collections retain their policy after materialization without changing source aliases', () => {
+  const source = sourceConfig();
+  const remote = remoteConfig();
+  remote.collections.galleries.singleton = true;
+  const result = materializeConfig({ sourceConfig: source, remoteConfigs: { central: remote } });
+  assert.equal(result.config.collections.central_galleries.singleton, true);
+  assert.deepEqual(collapseConfig(result.config).collections.central_galleries, {
+    connector: 'central', remote_collection: 'galleries'
+  });
+});

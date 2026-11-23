@@ -143,18 +143,21 @@ export interface CmsConfig extends UnknownMapping {
 
 export interface CmsCollection extends UnknownMapping {
   name: string;
+  singleton?: boolean;
 }
 
 export interface ContentData<T extends ContentRecord = ContentRecord> {
   config: CmsConfig;
   collection: CmsCollection;
   item: T;
+  globals?: Record<string, ContentRecord | null>;
 }
 
 export interface ContentListData<T extends ContentRecord = ContentRecord> {
   config: CmsConfig;
   collection: CmsCollection;
   items: T[];
+  globals?: Record<string, ContentRecord | null>;
 }
 
 export type MaybePromise<T> = T | Promise<T>;
@@ -216,6 +219,7 @@ export interface ContentAdapter {
     collection: string,
     idOrRecord: string | ContentRecord
   ): Promise<ContentData | null>;
+  getSingleton(collection: string): Promise<ContentData | null>;
   list(collection: string): Promise<ContentListData>;
 }
 

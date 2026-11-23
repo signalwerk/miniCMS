@@ -33,6 +33,11 @@ import {
   sanitizeFilenameStem,
   slugTemplateFieldNames
 } from "../../core/slug.js";
+import {
+  isSingletonCollection,
+  validateCollectionCardinality,
+  assertCollectionOperation
+} from "../../core/content.js";
 import { createId } from "../../core/id.js";
 import { recordMediaFilenames } from "../../core/media.js";
 import {
@@ -156,8 +161,13 @@ export default function App({ PreviewComponent = null }) {
   const workspaceRef = useRef(null);
   const leftRailRef = useRef(null);
   const collections = useMemo(() => collectionEntries(config), [config]);
+  const navigationCollections = useMemo(() => [
+    ...collections.filter((entry) => !isSingletonCollection(entry)),
+    ...collections.filter(isSingletonCollection)
+  ], [collections]);
   const collection = collections.find((entry) => entry.name === activeCollection);
-  const isTableView = collection?.views?.list?.type === "table";
+  const isSingleton = isSingletonCollection(collection);
+  const isTableView = !isSingleton && collection?.views?.list?.type === "table";
   const collectionHasPreview = Boolean(collection && PreviewComponent);
   const nodeTypes = config?.node_types ?? {};
   const documentType = collection ? nodeTypes[collection.node_type] : null;
@@ -466,7 +476,25 @@ export default function App({ PreviewComponent = null }) {
         ) {
           return;
         }
+        const loadedConfig = await api.config();
+        if (selectionLoadTokenRef.current !== loadToken) return;
+        const loadedCollection = loadedConfig.collections[collectionName];
+        validateCollectionCardinality({ name: collectionName, ...loadedCollection }, result.items.length);
+        setDirty(false);
         setItems(result.items);
+        if (isSingletonCollection(loadedCollection) && result.items.length === 0) {
+          const draft = instantiateNode(loadedCollection.node_type, loadedConfig.node_types, { order: 0 });
+          setRecord(draft);
+          setSelectedId(draft.id);
+          setSelectedContentIds(new Set([draft.id]));
+          setContentSelectionAnchor(draft.id);
+          setContentExpanded(new Set([draft.id]));
+          setActiveTreeSelection("content");
+          setDirty(true);
+          setLoading(false);
+          replaceSelectionHash({ collectionName });
+          return;
+        }
         const parentReferences = new Set(
           result.items.map((item) => item.parent).filter(Boolean)
         );
@@ -479,9 +507,9 @@ export default function App({ PreviewComponent = null }) {
               .map((item) => item.id)
           )
         );
-        const nextId = preferredId
-          ? result.items.find((item) => item.id === preferredId)?.id
-          : null;
+        const nextId = isSingletonCollection(loadedCollection)
+          ? result.items[0]?.id
+          : preferredId ? result.items.find((item) => item.id === preferredId)?.id : null;
         if (nextId) {
           setSelectedRecordIds(new Set([nextId]));
           setRecordSelectionAnchor(nextId);
@@ -690,6 +718,9 @@ export default function App({ PreviewComponent = null }) {
           );
         }
 
+        if (!requestedSelection.recordId && isSingletonCollection(collection)) {
+          return loadCollection(activeCollection);
+        }
         if (!requestedSelection.recordId) {
           clearRecordSelection();
           return undefined;
@@ -980,6 +1011,7 @@ export default function App({ PreviewComponent = null }) {
   }
 
   function clearCollectionSelection() {
+    if (isSingleton) return;
     if (!selectedRecordIds.size && !record) return;
     runAfterDiscardCheck(() => {
       selectionLoadTokenRef.current += 1;
@@ -1109,11 +1141,15 @@ export default function App({ PreviewComponent = null }) {
     setSaving(true);
     setError("");
     try {
-      const result = await api.save(activeCollection, record);
-      setItems((current) =>
+      const creatingSingleton = isSingleton && !items.some((item) => item.id === record.id);
+      const result = creatingSingleton
+        ? await api.create(activeCollection, record)
+        : await api.save(activeCollection, record);
+      setItems((current) => creatingSingleton ? [result.item] :
         current.map((item) => (item.id === result.item.id ? result.item : item))
       );
       setDirty(false);
+      if (creatingSingleton) replaceSelectionHash({ collectionName: activeCollection, recordId: record.id });
       showToast(`${record.properties?.title || record.id} saved`);
       return true;
     } catch (saveError) {
@@ -1237,6 +1273,7 @@ export default function App({ PreviewComponent = null }) {
   }
 
   async function regenerateRecordFilename() {
+    if (isSingleton) return;
     if (!record || !collection?.slug || saving) return;
     if (dirty) {
       setError("Save the current changes before regenerating its YAML filename.");
@@ -1272,6 +1309,7 @@ export default function App({ PreviewComponent = null }) {
     title,
     properties: initialProperties
   }) {
+    assertCollectionOperation(collection, "create", items.length);
     setActiveTreeSelection("collection");
     const newRecord = instantiateNode(choice.typeName, nodeTypes, {
       order: choice.order,
@@ -1348,6 +1386,7 @@ export default function App({ PreviewComponent = null }) {
       preserveRootPlacement = false
     } = {}
   ) {
+    if (isSingleton) return;
     const createdItems = [];
     try {
       const usedIds = new Set(items.map((item) => item.id));
@@ -1684,15 +1723,18 @@ export default function App({ PreviewComponent = null }) {
   }
 
   function duplicateSelectedRecords() {
+    if (isSingleton) return;
     return duplicateRecords(selectedRecordIds);
   }
 
   function duplicateCurrentRecord() {
+    if (isSingleton) return;
     if (!record) return;
     return duplicateRecords(new Set([record.id]));
   }
 
   async function deleteRecords(recordIds) {
+    assertCollectionOperation(collection, "delete");
     const selectedItems = items.filter((item) => recordIds.has(item.id));
     if (!selectedItems.length || saving) return;
     const itemByHierarchyId = new Map(
@@ -1781,6 +1823,7 @@ export default function App({ PreviewComponent = null }) {
   }
 
   async function requestDeleteRecords(recordIds) {
+    if (isSingleton) return;
     if (!recordIds.size || saving) return;
     if (dirty) {
       setError("Save or discard your changes before checking links and deleting records.");
@@ -2371,18 +2414,19 @@ export default function App({ PreviewComponent = null }) {
     <div className="app-shell">
       <header className="topbar">
         <nav className="collection-nav" aria-label="Collections">
-          {collections.map((entry) => {
+          {navigationCollections.map((entry) => {
             const Icon = iconFor(entry.icon, Files);
             return (
-              <button
-                type="button"
-                key={entry.name}
-                className={cx(entry.name === activeCollection && "is-active")}
-                onClick={() => switchCollection(entry.name)}
-              >
-                <Icon size={15} strokeWidth={1.8} />
-                {entry.label}
-              </button>
+              <span className="collection-nav__entry" key={entry.name}>
+                <button
+                  type="button"
+                  className={cx(entry.name === activeCollection && "is-active")}
+                  onClick={() => switchCollection(entry.name)}
+                >
+                  <Icon size={15} strokeWidth={1.8} />
+                  {entry.label}
+                </button>
+              </span>
             );
           })}
           <button
@@ -2498,8 +2542,8 @@ export default function App({ PreviewComponent = null }) {
         )}
 
         {!isTableView && (
-          <aside ref={leftRailRef} className="left-rail">
-          <section className="rail-section rail-section--documents">
+          <aside ref={leftRailRef} className={cx("left-rail", isSingleton && "left-rail--singleton")}>
+          {!isSingleton && <section className="rail-section rail-section--documents">
             <div className="panel-heading">
               <div>
                 <span>{collection?.label}</span>
@@ -2596,13 +2640,13 @@ export default function App({ PreviewComponent = null }) {
                 search={search}
               />
             </div>
-          </section>
+          </section>}
 
-          <ResizeHandle
+          {!isSingleton && <ResizeHandle
             axis="y"
             label="Resize collection and content trees"
             onResize={resizeTreeSplit}
-          />
+          />}
 
           <section className="rail-section rail-section--structure">
             <div className="panel-heading">
@@ -2642,7 +2686,8 @@ export default function App({ PreviewComponent = null }) {
               <button
                 type="button"
                 title="Duplicate selected content"
-                disabled={!selectedContentIds.size || saving}
+                disabled={!selectedContentIds.size || saving || (isSingleton && selectedContentIds.has(record?.id))}
+                hidden={isSingleton && selectedContentIds.has(record?.id)}
                 onClick={duplicateSelectedContent}
               >
                 <Copy size={18} />
@@ -2667,7 +2712,8 @@ export default function App({ PreviewComponent = null }) {
                 type="button"
                 className="danger"
                 title="Delete selected content"
-                disabled={!selectedContentIds.size || saving}
+                disabled={!selectedContentIds.size || saving || (isSingleton && selectedContentIds.has(record?.id))}
+                hidden={isSingleton && selectedContentIds.has(record?.id)}
                 onClick={deleteTreeSelection}
               >
                 <Trash2 size={18} />
@@ -2780,9 +2826,9 @@ export default function App({ PreviewComponent = null }) {
               onMove={moveSelected}
               onDelete={requestDeleteSelectedContent}
               onDuplicate={duplicateSelectedContent}
-              onDuplicateRecord={duplicateCurrentRecord}
-              onDeleteRecord={requestDeleteCurrentRecord}
-              onRenameFile={regenerateRecordFilename}
+              onDuplicateRecord={isSingleton ? undefined : duplicateCurrentRecord}
+              onDeleteRecord={isSingleton ? undefined : requestDeleteCurrentRecord}
+              onRenameFile={isSingleton ? undefined : regenerateRecordFilename}
               renameDisabled={saving}
             />
           )}

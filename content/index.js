@@ -1,3 +1,7 @@
+import {
+  isSingletonCollection,
+  validateCollectionCardinality
+} from "../core/singleton.js";
 import { inlineReferenceOccurrencesInMarkdown } from "../core/inline-reference.js";
 import {
   inlineLinkOccurrencesInMarkdown,
@@ -237,6 +241,7 @@ function createContentAdapter({
         .then(() => sourceApi.listRaw(collectionName))
         .then((result) => {
           const items = [...listedItems(result)];
+          validateCollectionCardinality(collectionFor(collectionName), items.length);
           for (const item of items) {
             if (isCompleteRecord(item)) {
               rawRecordCache.set(
@@ -694,13 +699,42 @@ function createContentAdapter({
     return resolvedRecordCache.get(key);
   }
 
+  async function resolvedGlobals(overlayCollection, overlayRecord) {
+    const entries = await Promise.all(
+      Object.entries(contentConfig.collections).filter(([, collection]) =>
+        isSingletonCollection(collection)
+      ).map(async ([name]) => {
+        const records = await rawList(name);
+        const item = name === overlayCollection && overlayRecord
+          ? overlayRecord
+          : records[0] ? await resolvedRecord(name, records[0].id) : null;
+        return [name, item];
+      })
+    );
+    return Object.fromEntries(entries);
+  }
+
+  async function getSingleton(collectionName) {
+    const collection = collectionFor(collectionName);
+    if (!isSingletonCollection(collection)) {
+      throw new Error(`Collection "${collectionName}" is not a singleton.`);
+    }
+    const entries = await rawList(collectionName);
+    return entries[0] ? get(collectionName, entries[0].id) : null;
+  }
+
   async function get(collectionName, idOrRecord) {
     const collection = collectionFor(collectionName);
     const item = isCompleteRecord(idOrRecord)
       ? freezeValue(await resolveRecord(collectionName, idOrRecord))
       : await resolvedRecord(collectionName, idOrRecord);
     return item
-      ? freezeValue({ config: contentConfig, collection, item })
+      ? freezeValue({
+          config: contentConfig,
+          collection,
+          item,
+          globals: await resolvedGlobals(collectionName, item)
+        })
       : null;
   }
 
@@ -717,11 +751,12 @@ function createContentAdapter({
             )
           )
         )
-        .then((items) =>
+        .then(async (items) =>
           freezeValue({
             config: contentConfig,
             collection,
-            items: items.filter(Boolean)
+            items: items.filter(Boolean),
+            globals: await resolvedGlobals()
           })
         )
         .catch((error) => {
@@ -736,6 +771,7 @@ function createContentAdapter({
   return Object.freeze({
     config: () => contentConfig,
     get,
+    getSingleton,
     list
   });
 }

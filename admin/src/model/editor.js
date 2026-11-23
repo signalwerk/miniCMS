@@ -11,6 +11,8 @@ import {
   Menu,
   Newspaper,
   PanelLeft,
+  PanelTop,
+  PanelBottom,
   Search,
   Settings2
 } from "lucide-react";
@@ -36,6 +38,8 @@ const ICONS = {
   menu: Menu,
   newspaper: Newspaper,
   "panel-left": PanelLeft,
+  "panel-top": PanelTop,
+  "panel-bottom": PanelBottom,
   search: Search,
   settings: Settings2
 };

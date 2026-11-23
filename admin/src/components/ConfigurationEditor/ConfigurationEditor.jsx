@@ -4584,9 +4584,26 @@ function CollectionEditor({
               ))}
             </SelectInput>
           </FormField>
+          <FormField label="Single document">
+            <Switch
+              label="Single document"
+              checked={collection.singleton === true}
+              onChange={(value) => updateCollection((nextCollection) => {
+                if (value) {
+                  nextCollection.singleton = true;
+                  delete nextCollection.slug;
+                  delete nextCollection.hierarchy;
+                  nextCollection.allowed_types = [nextCollection.node_type];
+                } else {
+                  delete nextCollection.singleton;
+                }
+              })}
+            />
+          </FormField>
           <FormField label="Editor view">
             <SelectInput
               value={listType}
+              disabled={collection.singleton === true}
               onChange={(value) => updateCollection((nextCollection) => {
                 nextCollection.views ??= {};
                 nextCollection.views.list ??= {};
@@ -4622,6 +4639,7 @@ function CollectionEditor({
           <FormField label="Filename pattern">
             <TextInput
               value={collection.slug}
+              disabled={collection.singleton === true}
               onChange={(value) => updateCollection((nextCollection) => {
                 nextCollection.slug = value;
               })}
@@ -4669,6 +4687,7 @@ function CollectionEditor({
             </span>
             <Switch
               checked={hierarchyEnabled}
+              disabled={collection.singleton === true}
               label="Nested collection items"
               onChange={(checked) => updateCollection((nextCollection) => {
                 if (checked) {
@@ -4759,7 +4778,7 @@ function CollectionEditor({
             />
           </FormField>
         </div>
-        <FormField label="Allowed root types">
+        {!collection.singleton && <FormField label="Allowed root types">
           <MultiChoice
             options={Object.entries(ownedNodeTypes).map(([key, nodeType]) => [
               key,
@@ -4775,7 +4794,7 @@ function CollectionEditor({
               reconcileReferenceFieldsForCollection(next, collectionKey);
             })}
           />
-        </FormField>
+        </FormField>}
         {hierarchyEnabled && (
           <div className="configuration-entry-card__grid">
             <FormField label="Hierarchy ID field">

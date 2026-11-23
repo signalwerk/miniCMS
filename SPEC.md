@@ -1185,3 +1185,46 @@ edit icon opens its name, upload, default region and annotation controls in a
 modal. Add uses the same modal. Changes remain local until Apply; Cancel or
 Escape discard them. The modal body scrolls independently of its header and
 footer. Primary selection and ordering remain list actions and preserve IDs.
+
+## Singleton collections and global content
+
+A concrete collection may set `singleton: true` to represent one shared document,
+for example Header, Footer, or Site settings. It uses the normal `node_type`,
+fields, slots, generated record ID, extension and collection folder. An empty
+singleton is valid and has no file until the first explicit save. It may not
+configure a filename `slug`, enabled hierarchy, or alternative document types.
+
+```yaml
+collections:
+  header:
+    label: Header
+    singleton: true
+    folder: content/globals/header
+    extension: yml
+    node_type: site_header
+```
+
+The editor lists singleton collections after ordinary collections without a group
+label and opens their sole record directly. Missing records open unsaved drafts. There is no collection
+list, add-another, duplicate-document, delete-document or filename-rename action;
+nested slot content retains normal editing. Settings exposes Single document.
+
+The shared `isSingletonCollection`, `validateCollectionCardinality` and
+`assertCollectionOperation` helpers are exported from `core/content`. Readers
+reject multiple records instead of selecting an arbitrary file. API and GitHub
+writes permit the first create, reject subsequent creates, and reject record
+deletion/renaming. Converting a collection to singleton preflights the existing
+records before publishing configuration. API checks run under the project gate;
+GitHub first creation checks the exact parent commit snapshot and uses the
+existing non-force publication boundary.
+
+The public content adapter exposes `getSingleton(name)`, returning the ordinary
+`{config, collection, item, globals}` envelope or null when missing. A non-singleton
+name is an error. `get()` and `list()` envelopes include `globals`, a mapping from
+every materialized singleton collection name to its resolved record or null.
+References, Markdown and media resolve through the owning connector as usual.
+An unsaved singleton passed to `get(name, draft)` also overrides its own entry in
+that envelope's globals for preview; it does not change stored content or other
+cached envelopes. The registered preview still receives only `{data, focus}`.
+Consumers decide which globals are required and must report missing required
+content explicitly rather than copying fallback content into individual pages.

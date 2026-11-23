@@ -353,3 +353,13 @@
     display: none;
   }
 }
+
+.collection-nav__entry {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.left-rail.left-rail--singleton {
+  grid-template-rows: minmax(0, 1fr);
+}

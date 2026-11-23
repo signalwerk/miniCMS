@@ -858,3 +858,16 @@ files.
   image draft; Apply changes the record, Cancel/Escape discard the draft.
   Preserve entry IDs, annotations and primary selection. Nested annotation or
   upload dialogs own keyboard handling while open; return focus to the trigger.
+
+- Singleton collections set `singleton: true` and reuse ordinary generated-ID
+  records. They have no filename slug, enabled hierarchy or alternative root
+  types. Shared policy lives in `core/singleton.js`, re-exported by core/content.
+  Enforce cardinality on reads, first create and configuration conversion; forbid
+  record deletion/renaming. GitHub singleton creates validate the exact parent
+  tree and publish against that snapshot. The editor lists singleton entries after ordinary collections without a group label,
+  opens the sole record directly, and creates missing documents only on Save.
+  Keep document actions hidden while preserving nested-slot editing.
+- Content get/list envelopes include resolved singleton records in `globals`;
+  `getSingleton(name)` returns the normal item envelope or null. Draft singleton
+  previews override their own globals entry without mutating cached records.
+  This preserves the preview's `{data, focus}` contract across both connectors.

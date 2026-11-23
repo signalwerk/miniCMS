@@ -1646,3 +1646,37 @@ test("reference crop selection resolves the explicitly primary ordered image",as
  const result=await adapter.get("pages",home.id);
  assert.deepEqual(result.item.properties.hero.selections.crop.value,image.properties.file.regions[0]);
 });
+
+test('singleton content is shared across page envelopes, resolved, and supports unsaved preview overrides', async () => {
+  const singletonConfig = structuredClone(config);
+  singletonConfig.collections.header = { singleton: true, node_type: 'page', folder: 'content/header' };
+  const header = { id: 'globalheader001', type: 'page', order: 0, properties: { title: 'Shared header', hero_by_id: image.id }, slots: {} };
+  const page = { id: 'ordinarypage001', type: 'page', order: 0, properties: { title: 'Home' }, slots: {} };
+  const adapter = createContentAdapter({
+    config: singletonConfig,
+    listRaw: name => ({ items: name === 'header' ? [header] : name === 'images' ? [image] : [page] }),
+    getRaw: (name, id) => name === 'header' ? header : name === 'images' ? image : page,
+    resolveMediaUrl: path => path,
+    resolveImageUrl: asset => `/media/${asset.filename}`
+  });
+  const result = await adapter.get('pages', page.id);
+  assert.equal(result.globals.header.properties.title, 'Shared header');
+  assert.equal(result.globals.header.properties.hero_by_id.record.id, image.id);
+  assert.equal((await adapter.list('pages')).globals.header.id, header.id);
+  assert.equal((await adapter.getSingleton('header')).item.id, header.id);
+  const draft = structuredClone(header); draft.properties.title = 'Unsaved header';
+  const preview = await adapter.get('header', draft);
+  assert.equal(preview.globals.header.properties.title, 'Unsaved header');
+  assert.equal((await adapter.getSingleton('header')).item.properties.title, 'Shared header');
+  await assert.rejects(adapter.getSingleton('pages'), /not a singleton/);
+});
+
+test('empty singletons return null; ambiguous singleton records fail closed', async () => {
+  const cfg = { node_types: { header: { fields: {} } }, collections: { header: { singleton: true, node_type: 'header' } } };
+  const record = { id: 'globalheader001', type: 'header', order: 0, properties: {}, slots: {} };
+  for (const count of [0, 2]) {
+    const adapter = createContentAdapter({ config: cfg, listRaw: () => ({ items: Array.from({length:count},(_,i)=>({...record,id:`header${i}`})) }), getRaw: () => record });
+    if (count === 0) assert.equal(await adapter.getSingleton('header'), null);
+    else await assert.rejects(adapter.getSingleton('header'), /at most one/);
+  }
+});

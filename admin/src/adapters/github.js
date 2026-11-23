@@ -1,5 +1,7 @@
 import {
   assertSafeName,
+  assertCollectionOperation,
+  validateCollectionCardinality,
   contentError,
   dumpYaml,
   hierarchyValue,
@@ -942,15 +944,28 @@ function createGitHubAdapter({
   }
 
   async function recordFiles(collection) {
-    return (await listDirectory(collection.folder)).filter(
+    const files = (await listDirectory(collection.folder)).filter(
       (entry) => entry.type === "file" && /\.(?:ya?ml)$/i.test(entry.name)
     );
+    validateCollectionCardinality(collection, files.length);
+    return files;
+  }
+
+  async function singletonWriteSnapshot(collection, operation) {
+    if (!collection.singleton) return undefined;
+    const snapshot = await repositorySnapshot();
+    const entries = await snapshotTree(snapshot, { recursive: true });
+    assertCurrentConfigBlob(entries);
+    assertCollectionOperation(collection, operation,
+      entries.filter((entry) => directRecordEntry(entry, collection)).length);
+    return snapshot;
   }
 
   // Record files are named `<slug>-<id>` (or `<id>`), so a record is found by
   // listing file names once and reading only the matching file.
   async function locateRecordPath(collection, id) {
     assertSafeName(id, "record id");
+    if (collection.singleton) await recordFiles(collection);
     const prefix = `${collection.folder}/`;
     for (const path of recordCache.keys()) {
       if (
@@ -1037,12 +1052,14 @@ function createGitHubAdapter({
     const { config, collection } =
       await collectionConfiguration(collectionName);
     validateRecord(record, collection, config);
+    const snapshot = await singletonWriteSnapshot(collection, "save");
     const path = await locateRecordPath(collection, record.id);
     if (!path) throw contentError(404, `Record "${record.id}" does not exist.`);
     const cached = recordCache.get(path);
     const commit = await commitChanges(
       [{ path, text: dumpYaml(record) }],
-      `Update ${collection.label_singular || collection.name} ${recordStem(path)}`
+      `Update ${collection.label_singular || collection.name} ${recordStem(path)}`,
+      snapshot
     );
     const metadata = {
       created_at: cached ? cached.created_at : commit.updatedAt,
@@ -1061,6 +1078,7 @@ function createGitHubAdapter({
     const { config, collection } =
       await collectionConfiguration(collectionName);
     validateRecord(record, collection, config);
+    const snapshot = await singletonWriteSnapshot(collection, "create");
     if (await locateRecordPath(collection, record.id)) {
       throw contentError(409, `Record "${record.id}" already exists.`);
     }
@@ -1070,7 +1088,8 @@ function createGitHubAdapter({
     const path = recordPath(collection, stem);
     const commit = await commitChanges(
       [{ path, text: dumpYaml(record) }],
-      `Create ${collection.label_singular || collection.name} ${stem}`
+      `Create ${collection.label_singular || collection.name} ${stem}`,
+      snapshot
     );
     const metadata = {
       created_at: commit.updatedAt,
@@ -1088,6 +1107,7 @@ function createGitHubAdapter({
   async function rename(collectionName, id) {
     await ensureAuthenticated();
     const { collection } = await collectionConfiguration(collectionName);
+    assertCollectionOperation(collection, "rename");
     const { record, path: oldPath } = await readRecord(collection, id);
     const stem = recordFileStem(record.id, collection, {
       fields: record.properties
@@ -1153,6 +1173,7 @@ function createGitHubAdapter({
   async function remove(collectionName, id) {
     await ensureAuthenticated();
     const { config, collection } = await collectionConfiguration(collectionName);
+    assertCollectionOperation(collection, "delete");
     const { record, path } = await readRecord(collection, id);
     const deletingHierarchyId = hierarchyValue(
       record,
@@ -1252,6 +1273,7 @@ function createGitHubAdapter({
     const snapshot = await repositorySnapshot();
     const entries = await snapshotTree(snapshot, {
       recursive:
+        Object.values(validated.collections).some((collection) => collection.singleton) ||
         moves.length > 0 ||
         recordMigrationSources.size > 0 ||
         addedFolders.length > 0
@@ -1261,6 +1283,15 @@ function createGitHubAdapter({
     const folderChanges = moves.length
       ? movedTreeChanges(entries, moves)
       : [];
+    for (const [sourceName, sourceCollection] of Object.entries(current.collections)) {
+      if (isRemoteCollection(sourceCollection)) continue;
+      const targetName = normalizedSchemaRenames.collections[sourceName] || sourceName;
+      const target = validated.collections[targetName];
+      if (target && !isRemoteCollection(target)) {
+        validateCollectionCardinality({ name: targetName, ...target },
+          entries.filter((entry) => directRecordEntry(entry, sourceCollection)).length);
+      }
+    }
     const recordChanges = await schemaMigrationChanges({
       current,
       next: validated,
