@@ -1,10 +1,11 @@
 function focusPropsForNode(
   nodeId,
-  { selectedId, onSelectNode, onBoundary = null }
+  { selectedId, selectedIds = null, onSelectNode, onBoundary = null }
 ) {
   const id = typeof nodeId === "string" ? nodeId : "";
   if (!id) return {};
-  const selected = id === selectedId;
+  // Every node of a multi-selection is outlined, not only the active one.
+  const selected = id === selectedId || Boolean(selectedIds?.has?.(id));
   return {
     ref: onBoundary ? (element) => onBoundary(id, element) : undefined,
     tabIndex: 0,

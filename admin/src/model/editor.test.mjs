@@ -5,6 +5,9 @@ import {
   ICON_NAMES,
   cloneContentNode,
   collectNodeIds,
+  combinableContentSelection,
+  combineContentNodes,
+  contentDragNodes,
   contentInsertionModes,
   contentPasteTarget,
   contentTreeSlotPresentation,
@@ -15,6 +18,7 @@ import {
   inspectorRecordFromSummary,
   isDiscardShortcut,
   nextListSelection,
+  planContentMove,
   referenceItemsForField,
   refreshGeneratedIdFields,
   selectionIdForRecord,
@@ -181,17 +185,17 @@ test("keeps every declared multi-slot destination visible in the content tree", 
   });
 });
 
-test("keeps an empty single-slot content node compact", () => {
+test("labels an empty single slot so it stays a visible destination", () => {
   assert.deepEqual(
     contentTreeSlotPresentation(
       { id: "box", type: "box", slots: { content: [] } },
       { slots: { content: { label: "Content" } } }
     ),
-    { entries: [], expandable: false, showLabels: false }
+    { entries: [["content", []]], expandable: true, showLabels: true }
   );
 });
 
-test("expands a populated single slot without adding a redundant label", () => {
+test("labels a populated single slot", () => {
   const child = { id: "text", type: "text", slots: {} };
   assert.deepEqual(
     contentTreeSlotPresentation(
@@ -201,8 +205,15 @@ test("expands a populated single slot without adding a redundant label", () => {
     {
       entries: [["content", [child]]],
       expandable: true,
-      showLabels: false
+      showLabels: true
     }
+  );
+});
+
+test("keeps slotless content nodes compact", () => {
+  assert.deepEqual(
+    contentTreeSlotPresentation({ id: "text", type: "text", slots: {} }, {}),
+    { entries: [], expandable: false, showLabels: false }
   );
 });
 
@@ -665,4 +676,263 @@ test("inspector summary previews retain root properties without pretending to be
   assert.equal(summary.properties.crops[0].x, 3);
   assert.equal(inspectorRecordFromSummary(null), null);
   assert.deepEqual(inspectorRecordFromSummary({ id: "empty", type: "page" }).properties, {});
+});
+
+const moveTypes = {
+  page: { slots: { content: { label: "Content", allowed_types: ["text", "grid"] } } },
+  text: {},
+  grid: {
+    slots: { columns: { label: "Columns", allowed_types: ["column"], min: 1, max: 2 } }
+  },
+  column: {
+    slots: { content: { label: "Column content", allowed_types: ["text"] } }
+  }
+};
+
+const moveRecord = {
+  id: "page",
+  type: "page",
+  slots: {
+    content: [
+      { id: "a", type: "text", properties: {}, slots: {} },
+      { id: "b", type: "text", properties: {}, slots: {} },
+      {
+        id: "g",
+        type: "grid",
+        properties: {},
+        slots: {
+          columns: [
+            { id: "c1", type: "column", properties: {}, slots: { content: [] } }
+          ]
+        }
+      },
+      { id: "d", type: "text", properties: {}, slots: {} }
+    ]
+  }
+};
+
+function slotIds(record, parentId, slotName) {
+  const walk = (node) => {
+    if (node.id === parentId) return node.slots[slotName].map((child) => child.id);
+    for (const children of Object.values(node.slots ?? {})) {
+      for (const child of children) {
+        const found = walk(child);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return walk(record);
+}
+
+test("tree drags move the whole multi-selection in document order", () => {
+  const selected = new Set(["d", "a"]);
+  assert.deepEqual(
+    contentDragNodes(moveRecord, selected, "d").map((node) => node.id),
+    ["a", "d"]
+  );
+  assert.deepEqual(
+    contentDragNodes(moveRecord, selected, "b").map((node) => node.id),
+    ["b"],
+    "dragging an unselected node moves only that node"
+  );
+
+  const plan = planContentMove(moveRecord, moveTypes, contentDragNodes(moveRecord, selected, "d"), {
+    kind: "content-drop",
+    parentId: "c1",
+    slotName: "content",
+    targetId: "c1",
+    position: "inside"
+  });
+  assert.deepEqual(slotIds(plan.record, "c1", "content"), ["a", "d"]);
+  assert.deepEqual(slotIds(plan.record, "page", "content"), ["b", "g"]);
+  assert.deepEqual(slotIds(moveRecord, "page", "content"), ["a", "b", "g", "d"], "input is untouched");
+});
+
+test("tree move plans keep indexes stable around moving siblings", () => {
+  const nodes = contentDragNodes(moveRecord, new Set(["a", "b"]), "a");
+  const after = planContentMove(moveRecord, moveTypes, nodes, {
+    kind: "content-drop",
+    parentId: "page",
+    slotName: "content",
+    targetId: "d",
+    position: "after"
+  });
+  assert.deepEqual(slotIds(after.record, "page", "content"), ["g", "d", "a", "b"]);
+
+  assert.equal(
+    planContentMove(moveRecord, moveTypes, nodes, {
+      kind: "content-drop",
+      parentId: "page",
+      slotName: "content",
+      targetId: "b",
+      position: "before"
+    }),
+    null,
+    "a drop that changes nothing is not offered"
+  );
+});
+
+test("tree move plans enforce slot rules for every moving node", () => {
+  const texts = contentDragNodes(moveRecord, new Set(["a", "d"]), "a");
+  assert.match(
+    planContentMove(moveRecord, moveTypes, texts, {
+      kind: "content-drop",
+      parentId: "g",
+      slotName: "columns",
+      targetId: "g",
+      position: "inside"
+    }).error,
+    /Columns does not accept text/
+  );
+
+  const columns = {
+    ...moveTypes,
+    text: { slots: {} },
+    page: { slots: { content: { label: "Content", allowed_types: ["text", "grid", "column"] } } }
+  };
+  const extraColumns = {
+    ...moveRecord,
+    slots: {
+      content: [
+        ...moveRecord.slots.content,
+        { id: "c2", type: "column", properties: {}, slots: { content: [] } },
+        { id: "c3", type: "column", properties: {}, slots: { content: [] } }
+      ]
+    }
+  };
+  assert.match(
+    planContentMove(
+      extraColumns,
+      columns,
+      contentDragNodes(extraColumns, new Set(["c2", "c3"]), "c2"),
+      { kind: "content-drop", parentId: "g", slotName: "columns", targetId: "g", position: "inside" }
+    ).error,
+    /Columns allows at most 2 items/,
+    "the slot maximum counts every moving node"
+  );
+
+  assert.equal(
+    planContentMove(moveRecord, moveTypes, [moveRecord.slots.content[2]], {
+      kind: "content-drop",
+      parentId: "c1",
+      slotName: "content",
+      targetId: "c1",
+      position: "inside"
+    }),
+    null,
+    "a node cannot move into itself"
+  );
+
+  const column = moveRecord.slots.content[2].slots.columns[0];
+  const withPage = {
+    ...moveTypes,
+    page: { slots: { content: { label: "Content", allowed_types: ["text", "grid", "column"] } } }
+  };
+  assert.match(
+    planContentMove(moveRecord, withPage, [column], {
+      kind: "content-drop",
+      parentId: "page",
+      slotName: "content",
+      targetId: "page",
+      position: "inside"
+    }).error,
+    /Columns requires at least 1 item/
+  );
+});
+
+const combineTypes = {
+  page: { slots: { content: { allowed_types: ["text", "title", "box"] } } },
+  text: {
+    label: "Text",
+    fields: { text: { widget: "markdown" }, hidden: { widget: "boolean" } }
+  },
+  title: { label: "Title", fields: { title: { widget: "text" } } },
+  box: {
+    label: "Box",
+    fields: { note: { widget: "markdown" } },
+    slots: { content: { allowed_types: ["text"] } }
+  }
+};
+
+const textNode = (id, text, extra = {}) => ({
+  id,
+  type: "text",
+  properties: { text, hidden: false, ...extra },
+  slots: {}
+});
+
+const combineRecord = {
+  id: "page",
+  type: "page",
+  slots: {
+    content: [
+      textNode("t1", "First paragraph.\n"),
+      textNode("t2", "  Second **bold**.  ", { hidden: true }),
+      textNode("t3", ""),
+      { id: "h", type: "title", properties: { title: "Heading" }, slots: {} },
+      textNode("t4", "After the heading.")
+    ]
+  }
+};
+
+test("only consecutive same-type markdown siblings are combinable", () => {
+  const ids = (...values) => new Set(values);
+  assert.equal(combinableContentSelection(combineRecord, ids("t1"), combineTypes), null);
+  assert.equal(
+    combinableContentSelection(combineRecord, ids("t1", "t3"), combineTypes),
+    null,
+    "a gap breaks the run"
+  );
+  assert.equal(
+    combinableContentSelection(combineRecord, ids("t3", "h"), combineTypes),
+    null,
+    "mixed types are not combinable"
+  );
+  assert.equal(
+    combinableContentSelection(combineRecord, ids("t3", "h", "t4"), combineTypes),
+    null
+  );
+  assert.equal(
+    combinableContentSelection(combineRecord, ids("page", "t1"), combineTypes),
+    null
+  );
+
+  const selection = combinableContentSelection(combineRecord, ids("t3", "t1", "t2"), combineTypes);
+  assert.deepEqual(selection.nodes.map((node) => node.id), ["t1", "t2", "t3"]);
+  assert.deepEqual(selection.markdownFields, ["text"]);
+  assert.equal(selection.label, "Text");
+
+  const boxes = {
+    ...combineRecord,
+    slots: {
+      content: [
+        { id: "b1", type: "box", properties: { note: "a" }, slots: { content: [] } },
+        { id: "b2", type: "box", properties: { note: "b" }, slots: { content: [] } }
+      ]
+    }
+  };
+  assert.equal(
+    combinableContentSelection(boxes, ids("b1", "b2"), combineTypes),
+    null,
+    "types with slots are never combined"
+  );
+});
+
+test("combining joins markdown into the first node and removes the rest", () => {
+  const selection = combinableContentSelection(
+    combineRecord,
+    new Set(["t1", "t2", "t3"]),
+    combineTypes
+  );
+  const result = combineContentNodes(combineRecord, selection);
+  assert.deepEqual(
+    result.slots.content.map((node) => node.id),
+    ["t1", "h", "t4"]
+  );
+  assert.deepEqual(result.slots.content[0].properties, {
+    text: "First paragraph.\n\nSecond **bold**.",
+    hidden: false
+  });
+  assert.equal(combineRecord.slots.content.length, 5, "input is untouched");
 });

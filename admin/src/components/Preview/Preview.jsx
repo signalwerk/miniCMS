@@ -90,6 +90,7 @@ function ProjectPreviewFrame({
   PreviewComponent,
   data,
   selectedId,
+  selectedIds,
   onSelectNode,
   revealRequest,
   onError
@@ -98,6 +99,10 @@ function ProjectPreviewFrame({
   const boundariesRef = useRef(new Map());
   const revealRequestRef = useRef(revealRequest);
   revealRequestRef.current = revealRequest;
+  // The reveal request already scrolled to. A request stays active while its
+  // node is selected, and boundaries re-register on every render, so without
+  // this every edit would scroll the preview back to the selected node.
+  const revealedRequestRef = useRef(null);
 
   const frameRef = useCallback((frame) => {
     if (!frame) {
@@ -137,27 +142,38 @@ function ProjectPreviewFrame({
     [data.item.id, mount]
   );
 
+  const revealOnce = useCallback(
+    (nodeId) => {
+      const request = revealRequestRef.current;
+      if (
+        !request ||
+        request.recordId !== data.item.id ||
+        request.nodeId !== nodeId ||
+        revealedRequestRef.current === request
+      ) {
+        return;
+      }
+      if (scrollBoundary(nodeId)) revealedRequestRef.current = request;
+    },
+    [data.item.id, scrollBoundary]
+  );
+
   const focus = useCallback(
     (nodeId) =>
       focusPropsForNode(nodeId, {
         selectedId,
+        selectedIds,
         onSelectNode,
         onBoundary(id, element) {
           if (element) {
             boundariesRef.current.set(id, element);
-            const request = revealRequestRef.current;
-            if (
-              request?.recordId === data.item.id &&
-              request.nodeId === id
-            ) {
-              scrollBoundary(id);
-            }
+            revealOnce(id);
           } else {
             boundariesRef.current.delete(id);
           }
         }
       }),
-    [data.item.id, onSelectNode, scrollBoundary, selectedId]
+    [onSelectNode, revealOnce, selectedId, selectedIds]
   );
 
   useEffect(() => {
@@ -171,13 +187,8 @@ function ProjectPreviewFrame({
   }, [data.config?.site?.locale, mount]);
 
   useEffect(() => {
-    if (
-      revealRequest?.recordId === data.item.id &&
-      revealRequest?.nodeId === selectedId
-    ) {
-      scrollBoundary(revealRequest.nodeId);
-    }
-  }, [data.item.id, revealRequest, scrollBoundary, selectedId]);
+    if (revealRequest?.nodeId === selectedId) revealOnce(revealRequest.nodeId);
+  }, [revealOnce, revealRequest, selectedId]);
 
   return (
     <>
@@ -247,6 +258,7 @@ function Preview({
   PreviewComponent,
   record,
   selectedId,
+  selectedIds,
   nodeTypes,
   collection,
   content,
@@ -296,6 +308,13 @@ function Preview({
   }, [PreviewComponent, collection, content, record]);
 
   const activeResolution = resolved.source === record ? resolved : null;
+  // While an edit of the same record re-resolves, keep rendering the previous
+  // data so the preview frame stays mounted and keeps its scroll position.
+  const previewData =
+    activeResolution?.data ??
+    (!activeResolution && resolved.data && resolved.source?.id === record?.id
+      ? resolved.data
+      : null);
   const error = renderError || activeResolution?.error;
   return (
     <div className="preview">
@@ -308,11 +327,12 @@ function Preview({
                 <strong>The project preview could not be rendered.</strong>
                 <span>{error}</span>
               </div>
-            ) : activeResolution?.data ? (
+            ) : previewData ? (
               <ProjectPreviewFrame
                 PreviewComponent={PreviewComponent}
-                data={activeResolution.data}
+                data={previewData}
                 selectedId={selectedId}
+                selectedIds={selectedIds}
                 onSelectNode={onSelectNode}
                 revealRequest={revealRequest}
                 onError={reportRenderError}

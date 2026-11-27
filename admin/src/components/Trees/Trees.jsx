@@ -22,11 +22,12 @@ import {
   DRAG_OVERLAY_MODIFIERS,
   TREE_AUTO_SCROLL,
   buildHierarchy,
+  contentDragNodes,
   contentTreeSlotPresentation,
   cx,
   descendantIds,
-  getNode,
   iconFor,
+  planContentMove,
   nextTreeSelection
 } from "../../model/editor.js";
 import { EmptyState } from "../Common/Common.jsx";
@@ -527,44 +528,24 @@ function ContentTree({
     onSelectionChange({ ...next, activeId: id });
   }
 
+  // A multi-selection drag moves every selected top-level node, so a drop
+  // position is only offered when the whole set fits there.
+  const dragNodes = useMemo(
+    () => (activeDrag ? contentDragNodes(record, selectedIds, activeDrag.nodeId) : []),
+    [activeDrag, record, selectedIds]
+  );
+
   function canDropAt(parentId, slotName, targetId, position) {
     if (!activeDrag) return false;
-    if (activeDrag.descendantIds.includes(parentId) || activeDrag.nodeId === parentId) {
-      return false;
-    }
-    const parent = getNode(record, parentId);
-    const slot = nodeTypes[parent?.type]?.slots?.[slotName];
-    if (!slot?.allowed_types?.includes(activeDrag.type)) return false;
-    const targetChildren = parent?.slots?.[slotName] ?? [];
-    const sameSlot =
-      activeDrag.source?.parentId === parentId && activeDrag.source?.slotName === slotName;
-    if (!sameSlot) {
-      const sourceParent = getNode(record, activeDrag.source?.parentId);
-      const sourceSlot = nodeTypes[sourceParent?.type]?.slots?.[
-        activeDrag.source?.slotName
-      ];
-      const sourceChildren = sourceParent?.slots?.[
-        activeDrag.source?.slotName
-      ] ?? [];
-      if (sourceSlot?.min && sourceChildren.length <= sourceSlot.min) {
-        return false;
-      }
-    }
-    if (!sameSlot && slot.max && targetChildren.length >= slot.max) return false;
-    if (targetId === activeDrag.nodeId) return false;
-    if (sameSlot) {
-      const sourceIndex = targetChildren.findIndex(
-        (child) => child.id === activeDrag.nodeId
-      );
-      let targetIndex =
-        position === "inside"
-          ? targetChildren.length
-          : targetChildren.findIndex((child) => child.id === targetId);
-      if (position === "after") targetIndex += 1;
-      if (sourceIndex !== -1 && sourceIndex < targetIndex) targetIndex -= 1;
-      if (sourceIndex === targetIndex) return false;
-    }
-    return true;
+    return Boolean(
+      planContentMove(record, nodeTypes, dragNodes, {
+        kind: "content-drop",
+        parentId,
+        slotName,
+        targetId,
+        position
+      })?.record
+    );
   }
 
   function renderNode(node, depth = 0, isRoot = false, source = null, isLast = false) {
@@ -708,7 +689,13 @@ function ContentTree({
     >
       <div className="tree content-tree">{renderNode(record, 0, true, null, true)}</div>
       <DragOverlay dropAnimation={null} modifiers={DRAG_OVERLAY_MODIFIERS}>
-        <DragPreview drag={activeDrag} />
+        <DragPreview
+          drag={
+            activeDrag && dragNodes.length > 1
+              ? { ...activeDrag, label: `${dragNodes.length} items` }
+              : activeDrag
+          }
+        />
       </DragOverlay>
     </DndContext>
   );

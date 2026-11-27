@@ -443,6 +443,181 @@ function slotMinimumViolationAfterRemoving(record, removedIds, nodeTypes) {
   return visit(record);
 }
 
+/**
+ * The nodes a tree drag moves: the whole top-level selection when the dragged
+ * node is part of a multi-selection, otherwise just the dragged node.
+ */
+function contentDragNodes(record, selectedIds, nodeId) {
+  if (!record || !nodeId || nodeId === record.id) return [];
+  if (selectedIds?.has(nodeId) && selectedIds.size > 1) {
+    const nodes = selectedTopLevelContentNodes(record, selectedIds);
+    if (nodes.some((node) => node.id === nodeId)) return nodes;
+  }
+  const node = getNode(record, nodeId);
+  return node ? [node] : [];
+}
+
+function contentTreeSignature(node) {
+  const slots = Object.entries(node.slots ?? {})
+    .map(([name, children]) => `${name}[${children.map(contentTreeSignature).join(",")}]`)
+    .join("");
+  return `${node.id}{${slots}}`;
+}
+
+function contentSlotLabel(nodeTypes, parentType, slotName) {
+  return nodeTypes[parentType]?.slots?.[slotName]?.label || slotName;
+}
+
+/**
+ * Plans moving `nodes` (in document order) to a tree drop position. Returns
+ * `{ record }` with the moved result, `{ error }` when the move would break a
+ * slot rule, or null when the drop is impossible or changes nothing.
+ */
+function planContentMove(record, nodeTypes, nodes, drop) {
+  if (!record || !nodes?.length || drop?.kind !== "content-drop") return null;
+  const movingIds = new Set(nodes.map((node) => node.id));
+  if (movingIds.has(record.id)) return null;
+  const targetParent = getNode(record, drop.parentId);
+  if (!targetParent) return null;
+  for (const node of nodes) {
+    if (node.id === drop.parentId || descendantIds(node).has(drop.parentId)) {
+      return null;
+    }
+  }
+
+  const slot = nodeTypes[targetParent.type]?.slots?.[drop.slotName];
+  if (!slot) return null;
+  const slotLabel = slot.label || drop.slotName;
+  const rejected = nodes.find((node) => !slot.allowed_types?.includes(node.type));
+  if (rejected) {
+    return {
+      error: `${slotLabel} does not accept ${nodeTypes[rejected.type]?.label || rejected.type}.`
+    };
+  }
+
+  const children = targetParent.slots?.[drop.slotName] ?? [];
+  let index =
+    drop.position === "inside"
+      ? children.length
+      : children.findIndex((child) => child.id === drop.targetId);
+  if (index === -1) return null;
+  if (drop.position === "after") index += 1;
+  index -= children.slice(0, index).filter((child) => movingIds.has(child.id)).length;
+
+  const remaining = children.filter((child) => !movingIds.has(child.id));
+  if (slot.max && remaining.length + nodes.length > slot.max) {
+    return {
+      error: `${slotLabel} allows at most ${slot.max} ${slot.max === 1 ? "item" : "items"}.`
+    };
+  }
+
+  const withoutMoving = (node) =>
+    node.slots
+      ? {
+          ...node,
+          slots: Object.fromEntries(
+            Object.entries(node.slots).map(([name, list]) => [
+              name,
+              list.filter((child) => !movingIds.has(child.id)).map(withoutMoving)
+            ])
+          )
+        }
+      : node;
+  const next = updateNode(withoutMoving(record), drop.parentId, (parent) => {
+    const list = [...(parent.slots?.[drop.slotName] ?? [])];
+    list.splice(index, 0, ...nodes);
+    return { ...parent, slots: { ...(parent.slots ?? {}), [drop.slotName]: list } };
+  });
+  if (contentTreeSignature(next) === contentTreeSignature(record)) return null;
+
+  const violation = slotMinimumViolationAfterRemoving(next, new Set(), nodeTypes);
+  if (violation) {
+    const before = slotMinimumViolationAfterRemoving(record, new Set(), nodeTypes);
+    if (
+      before?.parentId !== violation.parentId ||
+      before?.slotName !== violation.slotName
+    ) {
+      return {
+        error: `${contentSlotLabel(nodeTypes, violation.parentType, violation.slotName)} requires at least ${violation.minimum} ${violation.minimum === 1 ? "item" : "items"}.`
+      };
+    }
+  }
+  return { record: next };
+}
+
+/**
+ * The selection a "combine" action can merge, or null. Combining needs at
+ * least two selected nodes of one slotless type with a markdown field that are
+ * consecutive siblings in the same slot.
+ */
+function combinableContentSelection(record, selectedIds, nodeTypes) {
+  if (!record || !selectedIds || selectedIds.size < 2 || selectedIds.has(record.id)) {
+    return null;
+  }
+  const [firstId] = selectedIds;
+  const location = findLocation(record, firstId);
+  if (!location) return null;
+  const indexes = [];
+  for (const id of selectedIds) {
+    const index = location.children.findIndex((child) => child.id === id);
+    if (index === -1) return null;
+    indexes.push(index);
+  }
+  indexes.sort((a, b) => a - b);
+  if (indexes.some((index, position) => position && index !== indexes[position - 1] + 1)) {
+    return null;
+  }
+
+  const nodes = indexes.map((index) => location.children[index]);
+  const typeName = nodes[0].type;
+  if (nodes.some((node) => node.type !== typeName)) return null;
+  const type = nodeTypes[typeName];
+  if (!type || Object.keys(type.slots ?? {}).length) return null;
+  if (nodes.some((node) => Object.values(node.slots ?? {}).some((list) => list?.length))) {
+    return null;
+  }
+  const markdownFields = typeFields(type)
+    .filter((field) => field.widget === "markdown")
+    .map((field) => field.name);
+  if (!markdownFields.length) return null;
+
+  return {
+    parentId: location.parentId,
+    slotName: location.slotName,
+    nodes,
+    markdownFields,
+    label: type.label || typeName
+  };
+}
+
+/**
+ * Merges a combinable selection into its first node: markdown fields are
+ * joined with a blank line, every other property keeps the first node's value,
+ * and the remaining nodes are removed.
+ */
+function combineContentNodes(record, selection) {
+  if (!record || !selection?.nodes?.length) return record;
+  const [first, ...rest] = selection.nodes;
+  const removed = new Set(rest.map((node) => node.id));
+  const properties = { ...first.properties };
+  for (const field of selection.markdownFields) {
+    properties[field] = selection.nodes
+      .map((node) => node.properties?.[field])
+      .filter((value) => typeof value === "string" && value.trim())
+      .map((value) => value.trim())
+      .join("\n\n");
+  }
+  return updateNode(record, selection.parentId, (parent) => ({
+    ...parent,
+    slots: {
+      ...parent.slots,
+      [selection.slotName]: parent.slots[selection.slotName]
+        .filter((child) => !removed.has(child.id))
+        .map((child) => (child.id === first.id ? { ...child, properties } : child))
+    }
+  }));
+}
+
 function slotMaximumViolationAfterDuplicating(record, nodes, nodeTypes) {
   const additions = new Map();
   for (const node of nodes ?? []) {
@@ -879,14 +1054,13 @@ function contentTreeSlotPresentation(node, type) {
     slotName,
     Array.isArray(node?.slots?.[slotName]) ? node.slots[slotName] : []
   ]);
-  const showLabels = entries.length > 1;
-  const visibleEntries = showLabels
-    ? entries
-    : entries.filter(([, children]) => children.length > 0);
+  // Every declared slot shows its label, even when a node has only one, so
+  // editors always see where children live and can target empty slots.
+  const showLabels = entries.length > 0;
 
   return {
-    entries: visibleEntries,
-    expandable: visibleEntries.length > 0,
+    entries,
+    expandable: entries.length > 0,
     showLabels
   };
 }
@@ -916,6 +1090,9 @@ export {
   collectionHierarchyValue,
   collectionInsertionModes,
   collectionNameFromHash,
+  combinableContentSelection,
+  combineContentNodes,
+  contentDragNodes,
   contentInsertionModes,
   contentPasteTarget,
   contentTreeSlotPresentation,
@@ -935,6 +1112,7 @@ export {
   inspectorRecordFromSummary,
   instantiateNode,
   nextTreeSelection,
+  planContentMove,
   optionValue,
   readLayoutPreferences,
   referenceItemsForField,

@@ -58,3 +58,15 @@ test("focus supports keyboard activation without nested key handling", () => {
   assert.deepEqual(selected, ["copy"]);
   assert.equal(props["data-minicms-selected"], undefined);
 });
+
+test("focus outlines every node of a multi-selection", () => {
+  const options = {
+    selectedId: "hero",
+    selectedIds: new Set(["hero", "copy"]),
+    onSelectNode() {}
+  };
+  assert.equal(focusPropsForNode("hero", options)["data-minicms-selected"], "true");
+  assert.equal(focusPropsForNode("copy", options)["data-minicms-selected"], "true");
+  assert.equal(focusPropsForNode("copy", options)["aria-pressed"], true);
+  assert.equal(focusPropsForNode("footer", options)["data-minicms-selected"], undefined);
+});

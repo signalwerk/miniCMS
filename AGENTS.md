@@ -662,14 +662,19 @@ grip, and delete action visible while collapsed.
   keyboard interaction contract; do not add feature-specific tab skins. Tabs
   have square bottom corners, and the URL-field placement omits the surrounding
   group border and padding so its tabs use the field's full available width.
-- Expanded content nodes with multiple slots show every declared slot label,
-  including empty destinations, so editors can distinguish where new children
-  will be inserted. Those labels are keyboard-selectable, mutually exclusive
+- Expanded content nodes show every declared slot label, including a single
+  slot and empty destinations, so editors can see where new children will be
+  inserted. Those labels are keyboard-selectable, mutually exclusive
   insertion and paste destinations; selecting one clears real-node selection,
   disables node-only actions, and scopes Inside choices and drops to that exact
   slot without falling back to a sibling slot. Slot selection is transient and
   serializes only the owning record in the URL, never a synthetic content-node
-  ID. A single empty slot keeps the compact leaf-row treatment.
+  ID. Only nodes without slots keep the compact leaf-row treatment.
+- The content toolbar shows a Combine action only while the selection is two
+  or more consecutive siblings in one slot, all of one slotless type that has
+  a markdown field. Combining keeps the first node (its ID and non-markdown
+  properties), joins each markdown field with a blank line, and removes the
+  other nodes. The action is hidden, not disabled, for any other selection.
 - Both trees use `@dnd-kit/core`, identical inside-drop behavior, absolute
   no-layout-shift indicators, and a pointer-offset drag overlay.
 - Hierarchy is visible and edited in the collection tree; do not duplicate

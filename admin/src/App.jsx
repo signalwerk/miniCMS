@@ -4,6 +4,7 @@ import {
   CircleAlert,
   ClipboardCopy,
   ClipboardPaste,
+  Combine,
   Copy,
   Eye,
   EyeOff,
@@ -59,6 +60,9 @@ import {
   collectionEntries,
   collectionHierarchyValue,
   collectionInsertionModes,
+  combinableContentSelection,
+  combineContentNodes,
+  contentDragNodes,
   contentInsertionModes,
   contentPasteTarget,
   cx,
@@ -72,6 +76,7 @@ import {
   isSaveShortcut,
   inspectorRecordFromSummary,
   nextTreeSelection,
+  planContentMove,
   readLayoutPreferences,
   refreshGeneratedIdFields,
   replaceSelectionHash,
@@ -257,6 +262,10 @@ export default function App({ PreviewComponent = null }) {
   const copyableContentNodes = useMemo(
     () => selectedTopLevelContentNodes(record, selectedContentIds),
     [record, selectedContentIds]
+  );
+  const combinableSelection = useMemo(
+    () => combinableContentSelection(record, selectedContentIds, nodeTypes),
+    [nodeTypes, record, selectedContentIds]
   );
   const contentPasteDestination =
     clipboard?.kind === "content"
@@ -1945,6 +1954,22 @@ export default function App({ PreviewComponent = null }) {
     requestDeleteRecords(new Set([record.id]));
   }
 
+  function combineSelectedContent() {
+    if (!combinableSelection || saving) return;
+    const { nodes, label } = combinableSelection;
+    const keptId = nodes[0].id;
+    setActiveTreeSelection("content");
+    changeRecord((current) => {
+      const selection = combinableContentSelection(current, selectedContentIds, nodeTypes);
+      return selection ? combineContentNodes(current, selection) : current;
+    });
+    setSelectedId(keptId);
+    setSelectedContentIds(new Set([keptId]));
+    setContentSelectionAnchor(keptId);
+    setSelectedContentSlot(null);
+    showToast(`${nodes.length} ${label} items combined`);
+  }
+
   function duplicateSelectedContent() {
     if (!record || !selectedContentIds.size) return;
     const selectedNodes = selectedTopLevelContentNodes(
@@ -2051,57 +2076,23 @@ export default function App({ PreviewComponent = null }) {
 
   function moveContentByDrag(drag, drop) {
     if (!record || !drag?.source || drop?.kind !== "content-drop") return;
-    if (drag.nodeId === drop.targetId) return;
-    const source = drag.source;
-    const targetParent = getNode(record, drop.parentId);
-    const targetChildren = targetParent?.slots?.[drop.slotName] ?? [];
-    let targetIndex =
-      drop.position === "inside"
-        ? targetChildren.length
-        : targetChildren.findIndex((child) => child.id === drop.targetId);
-    if (targetIndex === -1) return;
-    if (drop.position === "after") targetIndex += 1;
-    const sameSlot =
-      source.parentId === drop.parentId && source.slotName === drop.slotName;
-    if (sameSlot && source.index < targetIndex) targetIndex -= 1;
-    if (sameSlot && source.index === targetIndex) return;
-    if (!sameSlot) {
-      const violation = slotMinimumViolationAfterRemoving(
-        record,
-        new Set([drag.nodeId]),
-        nodeTypes
-      );
-      if (violation) {
-        const slot = nodeTypes[violation.parentType]?.slots?.[violation.slotName];
-        setError(
-          `${slot?.label || violation.slotName} requires at least ${violation.minimum} ${violation.minimum === 1 ? "item" : "items"}.`
-        );
-        return;
-      }
+    const nodes = contentDragNodes(record, selectedContentIds, drag.nodeId);
+    const plan = planContentMove(record, nodeTypes, nodes, drop);
+    if (!plan) return;
+    if (plan.error) {
+      setError(plan.error);
+      return;
     }
     setActiveTreeSelection("content");
-
-    const movingNode = getNode(record, drag.nodeId);
-    if (!movingNode) return;
-    changeRecord((current) => {
-      const withoutSource = updateNode(current, source.parentId, (parent) => ({
-        ...parent,
-        slots: {
-          ...parent.slots,
-          [source.slotName]: parent.slots[source.slotName].filter(
-            (child) => child.id !== drag.nodeId
-          )
-        }
-      }));
-      return updateNode(withoutSource, drop.parentId, (parent) => {
-        const children = [...(parent.slots?.[drop.slotName] ?? [])];
-        children.splice(targetIndex, 0, movingNode);
-        return {
-          ...parent,
-          slots: { ...(parent.slots ?? {}), [drop.slotName]: children }
-        };
-      });
-    });
+    changeRecord(
+      (current) =>
+        planContentMove(
+          current,
+          nodeTypes,
+          contentDragNodes(current, selectedContentIds, drag.nodeId),
+          drop
+        )?.record ?? current
+    );
     setContentExpanded((current) => new Set([...current, drop.parentId]));
     setSelectedId(drag.nodeId);
     setSelectedContentSlot(null);
@@ -2109,7 +2100,7 @@ export default function App({ PreviewComponent = null }) {
       setSelectedContentIds(new Set([drag.nodeId]));
       setContentSelectionAnchor(drag.nodeId);
     }
-    showToast(`${drag.label} moved`);
+    showToast(nodes.length > 1 ? `${nodes.length} items moved` : `${drag.label} moved`);
   }
 
   async function moveCollectionByDrag(drag, drop) {
@@ -2371,6 +2362,7 @@ export default function App({ PreviewComponent = null }) {
             PreviewComponent={PreviewComponent}
             record={previewRecord}
             selectedId={selectedId}
+            selectedIds={selectedContentIds}
             nodeTypes={nodeTypes}
             collection={collection}
             content={previewContent}
@@ -2708,6 +2700,16 @@ export default function App({ PreviewComponent = null }) {
               >
                 <ClipboardPaste size={18} />
               </button>
+              {combinableSelection && (
+                <button
+                  type="button"
+                  title={`Combine ${combinableSelection.nodes.length} ${combinableSelection.label} items into one`}
+                  disabled={saving}
+                  onClick={combineSelectedContent}
+                >
+                  <Combine size={18} />
+                </button>
+              )}
               <button
                 type="button"
                 className="danger"
