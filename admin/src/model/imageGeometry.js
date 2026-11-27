@@ -205,13 +205,83 @@ function imageCropViewport(imageSize, crop) {
   };
 }
 
+// Common presets for locking a region's width:height ratio.
+const IMAGE_REGION_RATIOS = [
+  "1:1",
+  "4:3",
+  "3:2",
+  "16:9",
+  "5:2",
+  "3:4",
+  "2:3",
+  "9:16"
+];
+
+// Parses a stored ratio ("16:9", "1.5" or 1.5) to width / height, or null.
+function parseImageRegionRatio(value) {
+  if (typeof value === "number") {
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  const pair = /^(\d+(?:\.\d+)?)\s*[:/x×]\s*(\d+(?:\.\d+)?)$/i.exec(text);
+  if (pair) {
+    const width = Number(pair[1]);
+    const height = Number(pair[2]);
+    return width > 0 && height > 0 ? width / height : null;
+  }
+  if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
+  const ratio = Number(text);
+  return ratio > 0 ? ratio : null;
+}
+
+// The canonical stored form of a ratio entered by an editor: "W:H" for pairs,
+// a plain decimal string otherwise, or "" when it cannot be parsed.
+function normalizeImageRegionRatio(value) {
+  if (parseImageRegionRatio(value) === null) return "";
+  if (typeof value === "number") return String(cleanGeometryNumber(value));
+  const pair = /^(\d+(?:\.\d+)?)\s*[:/x×]\s*(\d+(?:\.\d+)?)$/i.exec(value.trim());
+  return pair ? `${Number(pair[1])}:${Number(pair[2])}` : String(Number(value.trim()));
+}
+
+// Reshapes a region to `ratio` (width / height) around its centre. `keep`
+// names the side that stays as entered ("width" or "height"); the region is
+// then fitted into the image, which scales both sides alike.
+function imageRegionWithRatio(region, ratio, imageSize, keep = "width") {
+  if (!ratio) return boundedImageRegion(region, imageSize);
+  const center = imageRegionCenter(boundedImageRegion(region, imageSize));
+  let width = Math.max(1, finiteNumber(region.width, 1));
+  let height = Math.max(1, finiteNumber(region.height, 1));
+  if (keep === "height") width = height * ratio;
+  else height = width / ratio;
+  if (imageSize) {
+    const scale = Math.min(1, imageSize.width / width, imageSize.height / height);
+    width *= scale;
+    height *= scale;
+  }
+  return boundedImageRegion(
+    {
+      ...region,
+      x: Math.round(center.x - width / 2),
+      y: Math.round(center.y - height / 2),
+      width: Math.max(1, Math.round(width)),
+      height: Math.max(1, Math.round(height))
+    },
+    imageSize
+  );
+}
+
+// `ratio` (width / height) keeps the region's shape while resizing: corner
+// handles follow the larger change and stay anchored at the opposite corner,
+// edge handles drive the other side symmetrically around the centre line.
 function resizedImageRegion(
   region,
   handle,
   deltaX,
   deltaY,
   imageSize,
-  minimumSize = 8
+  minimumSize = 8,
+  ratio = null
 ) {
   const bounded = boundedImageRegion(region, imageSize);
   const radians = (bounded.rotation * Math.PI) / 180;
@@ -239,29 +309,119 @@ function resizedImageRegion(
     bottom = clamp(bottom + localDeltaY, top + minimumHeight, top + imageSize.height);
   }
 
-  const localCenterX = (left + right) / 2;
-  const localCenterY = (top + bottom) / 2;
   const center = imageRegionCenter(bounded);
-  const centerX =
-    center.x + cosine * localCenterX - sine * localCenterY;
-  const centerY =
-    center.y + sine * localCenterX + cosine * localCenterY;
-  const width = right - left;
-  const height = bottom - top;
+  // Maps a box in the region's local (rotated, centre-origin) frame back to an
+  // image-space region.
+  const regionFromLocalBox = (boxLeft, boxRight, boxTop, boxBottom) => {
+    const localCenterX = (boxLeft + boxRight) / 2;
+    const localCenterY = (boxTop + boxBottom) / 2;
+    const width = boxRight - boxLeft;
+    const height = boxBottom - boxTop;
+    return {
+      ...bounded,
+      x: center.x + cosine * localCenterX - sine * localCenterY - width / 2,
+      y: center.y + sine * localCenterX + cosine * localCenterY - height / 2,
+      width,
+      height
+    };
+  };
 
+  if (ratio) {
+    const horizontal = handle.includes("e") || handle.includes("w");
+    const vertical = handle.includes("n") || handle.includes("s");
+    let width = right - left;
+    let height = bottom - top;
+    if (horizontal && vertical) {
+      if (width / ratio >= height) height = width / ratio;
+      else width = height * ratio;
+    } else if (horizontal) {
+      height = width / ratio;
+    } else {
+      width = height * ratio;
+    }
+    const minimumScale = Math.max(1, minimumWidth / width, minimumHeight / height);
+    width *= minimumScale;
+    height *= minimumScale;
+
+    // The point that stays put: the opposite corner, or the middle of the
+    // opposite edge for edge handles.
+    const anchorX = horizontal
+      ? (handle.includes("w") ? right : left)
+      : (left + right) / 2;
+    const anchorY = vertical
+      ? (handle.includes("n") ? bottom : top)
+      : (top + bottom) / 2;
+    const anchoredBox = (scale) => {
+      const boxWidth = width * scale;
+      const boxHeight = height * scale;
+      const boxLeft = horizontal
+        ? (handle.includes("w") ? anchorX - boxWidth : anchorX)
+        : anchorX - boxWidth / 2;
+      const boxTop = vertical
+        ? (handle.includes("n") ? anchorY - boxHeight : anchorY)
+        : anchorY - boxHeight / 2;
+      return [boxLeft, boxLeft + boxWidth, boxTop, boxTop + boxHeight];
+    };
+    const fitsImage = (scale) =>
+      imageRegionCorners(regionFromLocalBox(...anchoredBox(scale))).every(
+        (corner) =>
+          corner.x >= -1e-6 &&
+          corner.y >= -1e-6 &&
+          corner.x <= imageSize.width + 1e-6 &&
+          corner.y <= imageSize.height + 1e-6
+      );
+
+    // Past an image edge the region stops growing instead of being clamped
+    // per side, so the locked ratio and the anchor both hold.
+    let scale = 1;
+    if (!fitsImage(1)) {
+      let low = Math.min(1, Math.max(minimumWidth / width, minimumHeight / height));
+      let high = 1;
+      if (fitsImage(low)) {
+        for (let step = 0; step < 24; step += 1) {
+          const middle = (low + high) / 2;
+          if (fitsImage(middle)) low = middle;
+          else high = middle;
+        }
+      }
+      scale = low;
+    }
+    const fitted = regionFromLocalBox(...anchoredBox(scale));
+    // A region shrunk to fit must not round past the image edge it touches.
+    const roundSide = scale < 1 ? Math.floor : Math.round;
+    const roundedWidth = Math.max(1, roundSide(fitted.width + 0.01));
+    const roundedHeight = Math.max(
+      1,
+      Math.min(Math.round(roundedWidth / ratio), roundSide(fitted.height + 0.01))
+    );
+    const fittedCenter = imageRegionCenter(fitted);
+    return boundedImageRegion(
+      {
+        ...fitted,
+        x: Math.round(fittedCenter.x - roundedWidth / 2),
+        y: Math.round(fittedCenter.y - roundedHeight / 2),
+        width: roundedWidth,
+        height: roundedHeight
+      },
+      imageSize
+    );
+  }
+
+  const resized = regionFromLocalBox(left, right, top, bottom);
   return boundedImageRegion(
     {
-      ...bounded,
-      x: Math.round(centerX - width / 2),
-      y: Math.round(centerY - height / 2),
-      width: Math.round(width),
-      height: Math.round(height)
+      ...resized,
+      x: Math.round(resized.x),
+      y: Math.round(resized.y),
+      width: Math.round(resized.width),
+      height: Math.round(resized.height)
     },
     imageSize
   );
 }
 
 export {
+  IMAGE_REGION_RATIOS,
   boundedImageRegion,
   imageCropViewport,
   imagePointInRegionCoordinates,
@@ -269,8 +429,11 @@ export {
   imageRegionCenter,
   imageRegionCorners,
   imageRegionRotationFromPoint,
+  imageRegionWithRatio,
   imageRotationStep,
+  normalizeImageRegionRatio,
   normalizeImageRotation,
+  parseImageRegionRatio,
   resizedImageRegion,
   steppedImageRotation
 };

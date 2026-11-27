@@ -457,15 +457,43 @@
   padding: 0 3px 6px 0;
 }
 
-.image-region-numbers label {
+.image-region-numbers label,
+.image-region-ratio label {
   min-width: 0;
 }
 
-.image-region-numbers span {
+.image-region-numbers span,
+.image-region-ratio span {
   @extend %type-consulting;
   display: block;
   padding: 0 6px;
   color: #96988f;
+}
+
+// Ratio lock sits under the numbers in the same two-column rhythm.
+.image-region-ratio {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 3px 6px 0;
+}
+
+.image-editor-dialog .image-region-ratio select {
+  @extend %type-normal;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 27px;
+  padding: 0 4px;
+  color: #d9dad3;
+  background: #191a17;
+  border: 1px solid #45483f;
+  border-radius: 3px;
+}
+
+.image-editor-dialog .image-annotation-row input[aria-invalid="true"] {
+  border-color: var(--danger);
 }
 
 .image-editor-dialog .image-annotation-row input {

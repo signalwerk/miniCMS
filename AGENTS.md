@@ -270,6 +270,14 @@ changing shared core modules it has imported.
   A configured slot `min` is a persisted record invariant: missing slots count
   as empty, record validation rejects too few children, and content deletion or
   cross-slot dragging may not reduce a surviving parent below that minimum.
+  A drag that would empty such a slot refills it with the slot's configured
+  `default` children (fresh IDs, e.g. a grid that loses its only column gets
+  a new empty column) and reports that in the move toast; without a default
+  the drop stays unavailable.
+  While a pointer drag hovers a content row (or slot label) that offers no
+  drop position, the drag preview shows why (`contentDropHint`, e.g.
+  "Columns allows at most 4 items."), preferring reasons from slots that
+  accept the dragged type over type mismatches.
 - Collection folders and media folders must be strict descendants of consumer
   `content/`. Every `image`/`file` field requires its own `media_folder`; there
   is no `site.media_folder` or `site.public_folder` (both are rejected). Public
@@ -425,7 +433,8 @@ independent of display-size and quality defaults. Never persist a downsampled
 derivative's natural dimensions. Regions may
 include a normalized numeric
 `rotation`; annotation coordinates remain integers, while rotation may use
-decimal degrees. Reference
+decimal degrees. Regions may also carry a `ratio` lock (`"W:H"` or a plain
+decimal, normalized; invalid values are dropped). Reference
 presentation belongs to the target collection’s `views.reference` and may
 configure `value`, `image`, `title`, `description`, and target-published
 `selections`. The published mapping defines presentation order; reference
@@ -617,6 +626,11 @@ grip, and delete action visible while collapsed.
   the current record and then continues the action that opened the dialog.
   Save is its rightmost/default action and responds to Enter and
   Command/Ctrl+S; destructive confirmation remains a separate action.
+- Every destructive confirmation (`danger` or `discard`: deletes, discards,
+  resets) confirms with Command/Ctrl+D and shows that badge on its button.
+  The topmost dialog always claims the shortcut, even while busy, and
+  auto-repeat from a held key is swallowed until release, so the browser
+  bookmark prompt never opens.
 - Command/Ctrl+S suppresses the browser save dialog and persists the active
   record; while Settings is open it persists the configuration draft, and
   while a reference Create tab owns focus it stores and selects that target
@@ -684,6 +698,46 @@ grip, and delete action visible while collapsed.
   a markdown field. Combining keeps the first node (its ID and non-markdown
   properties), joins each markdown field with a blank line, and removes the
   other nodes. The action is hidden, not disabled, for any other selection.
+- Both trees (collection/page tree and content structure) share one
+  selection model and one implementation; change it in one place only. The
+  rules live in `model/treeNavigation.js` (pure, tested); the
+  `useTreeNavigation` hook plus `TreeRowButton` and `TreeDisclosure` in
+  `components/Trees/treeInteraction.jsx` map pointer and keys onto them,
+  manage focus and apply collapse rules. A tree only supplies its visible
+  rows and hierarchy lookups. All visible rows form one continuous list
+  (content slot label rows are not part of it); parent and child selection
+  are independent. Focus is separate from selection, shared by pointer and
+  keyboard, scrolled into view, and carried by DOM focus (one tab stop).
+  The inspected row is the focused row while it is selected, else the only
+  selected row (`treeActiveId`).
+  - Content structure: App stores focus as `contentFocus`, tied to the
+    `selectedId` it was set with, so other code paths that change
+    `selectedId` take focus along.
+  - Page tree: App stores `recordFocus`, tied to the `selectedRecordIds` Set
+    it was set with. The open record follows the inspected row; moving focus,
+    growing a selection, or deselecting while focus remains keeps it open,
+    while clearing selection and focus (Escape, empty space) closes it.
+    While searching, expansion is fixed, so Right/Left only move between
+    parent and child. Backspace/Delete open the record delete confirmation.
+  - Plain click/move: select only the target; it becomes anchor and focus.
+    Command-click toggles the target and makes it anchor and focus even when
+    deselected; Command-move only moves focus. Shift selects anchor..target,
+    replacing the selection; Command–Shift keeps the selection that preceded
+    the range. Without an anchor, ranges start at the focus, else the target.
+  - Up/Down (Option: first/last; without focus: last/first), never wrapping.
+    Right expands, or moves to the first child when expanded; Left collapses,
+    or moves to the parent. Option–Right/Left expand/collapse the focused
+    subtree recursively. Command–Space toggles the focused row and anchors
+    it. Command–A selects all visible rows. Escape and a click on empty space
+    clear selection, anchor and focus. Backspace/Delete open the toolbar's
+    delete confirmation while that button is enabled.
+  - Expanding keeps the selection; collapsing deselects hidden descendants and
+    moves a hidden anchor/focus to the collapsing row. The disclosure triangle
+    never takes focus. Modified keys never start a dnd-kit keyboard drag, and
+    an active keyboard drag keeps all keys.
+- Selecting a content node in the tree reveals it once in the page preview
+  (`previewRevealBlock`): the record root and nodes taller than the preview
+  viewport scroll to their top; shorter nodes are centred.
 - Both trees use `@dnd-kit/core`, identical inside-drop behavior, absolute
   no-layout-shift indicators, and a pointer-offset drag overlay.
 - Hierarchy is visible and edited in the collection tree; do not duplicate
@@ -763,6 +817,10 @@ grip, and delete action visible while collapsed.
   Region rows expose X, Y, width, height and rotation inputs alongside the name.
   Numeric edits apply on blur/Enter, Escape cancels the draft, invalid/empty
   values revert, and existing image bounds constrain committed geometry.
+  A Ratio control locks a region to Free, a common preset (`IMAGE_REGION_RATIOS`)
+  or a custom value. Choosing a lock reshapes the region around its centre,
+  keeping its width; while locked, corner handles keep the opposite corner,
+  edge handles follow symmetrically, and width/height inputs drive each other.
 - An empty image field's complete “No image uploaded” stage is a keyboard-
   accessible upload button and retains drag/drop. Once an image exists, the
   preview continues to open annotation editing rather than the file picker.
@@ -779,6 +837,14 @@ grip, and delete action visible while collapsed.
   the first focus point is outside the first crop while leaving renderer-side
   clamping authoritative. Keep the modal body scrollable so its header and
   actions remain reachable on short and small screens.
+- When a single reference's selections read regions/points from one single-
+  image field of the target type (`referenceAnnotationTarget`), the
+  selections dialog (not the field's action row) offers «Regions & points».
+  It loads the referenced record, opens the same annotation modal on top
+  (`AnnotatedImageField` with `editorOnly`), and on close saves only that
+  image field of the referenced record when it changed, as an independent
+  write that does not dirty or depend on the current record. The selections
+  dialog then lists the new annotations; it handles keys only while topmost.
 - Selected image references and direct image uploads can always be cleared,
   including fields marked required, so editors can explicitly reset a value
   before choosing its replacement.

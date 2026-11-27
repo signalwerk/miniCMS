@@ -17,7 +17,10 @@ import {
   Settings2
 } from "lucide-react";
 import { createId, isGeneratedIdWidget } from "../../../core/id.js";
-import { sanitizeFilenameStem } from "../../../core/slug.js";
+import {
+  renderSlugWidgetTemplate,
+  sanitizeFilenameStem
+} from "../../../core/slug.js";
 import { refreshImageAnnotationIds } from "./image.js";
 import {
   defaultFieldValue,
@@ -276,38 +279,6 @@ function fitLayoutPreferences(preferences, viewportWidth) {
   };
 }
 
-function nextTreeSelection(selectedIds, anchorId, targetId, orderedIds, event) {
-  const command = event.metaKey || event.ctrlKey;
-  const shift = event.shiftKey;
-  const anchorIndex = anchorId ? orderedIds.indexOf(anchorId) : -1;
-  const targetIndex = orderedIds.indexOf(targetId);
-
-  if (shift && anchorIndex !== -1 && targetIndex !== -1) {
-    const start = Math.min(anchorIndex, targetIndex);
-    const end = Math.max(anchorIndex, targetIndex);
-    const range = orderedIds.slice(start, end + 1);
-    return {
-      selectedIds: command
-        ? new Set([...selectedIds, ...range])
-        : new Set(range),
-      anchorId
-    };
-  }
-
-  if (shift) {
-    return { selectedIds: new Set([targetId]), anchorId: targetId };
-  }
-
-  if (command) {
-    const next = new Set(selectedIds);
-    if (next.has(targetId)) next.delete(targetId);
-    else next.add(targetId);
-    return { selectedIds: next, anchorId: targetId };
-  }
-
-  return { selectedIds: new Set([targetId]), anchorId: targetId };
-}
-
 function slugifyId(value) {
   return sanitizeFilenameStem(value, "");
 }
@@ -523,12 +494,54 @@ function planContentMove(record, nodeTypes, nodes, drop) {
           )
         }
       : node;
-  const next = updateNode(withoutMoving(record), drop.parentId, (parent) => {
+  let next = updateNode(withoutMoving(record), drop.parentId, (parent) => {
     const list = [...(parent.slots?.[drop.slotName] ?? [])];
     list.splice(index, 0, ...nodes);
     return { ...parent, slots: { ...(parent.slots ?? {}), [drop.slotName]: list } };
   });
   if (contentTreeSignature(next) === contentTreeSignature(record)) return null;
+
+  // A slot the move empties below its minimum (e.g. a grid losing its only
+  // column) is refilled with its configured default children, as a freshly
+  // inserted parent would get them, so the move is still possible.
+  const refilled = [];
+  const sourceSlots = new Map();
+  for (const node of nodes) {
+    const location = findLocation(record, node.id);
+    if (location) sourceSlots.set(`${location.parentId}\n${location.slotName}`, location);
+  }
+  for (const { parentId, slotName } of sourceSlots.values()) {
+    const sourceParent = getNode(next, parentId);
+    const sourceSlot = nodeTypes[sourceParent?.type]?.slots?.[slotName];
+    const remainingChildren = sourceParent?.slots?.[slotName] ?? [];
+    if (
+      !sourceSlot?.min ||
+      remainingChildren.length >= sourceSlot.min ||
+      !Array.isArray(sourceSlot.default) ||
+      !sourceSlot.default.length
+    ) {
+      continue;
+    }
+    const usedIds = collectNodeIds(next);
+    const defaults = sourceSlot.default.map((template) =>
+      instantiateNode(template.type, nodeTypes, {
+        properties: template.properties,
+        usedIds
+      })
+    );
+    next = updateNode(next, parentId, (parent) => ({
+      ...parent,
+      slots: {
+        ...(parent.slots ?? {}),
+        [slotName]: [...(parent.slots?.[slotName] ?? []), ...defaults]
+      }
+    }));
+    refilled.push({
+      parentId,
+      slotName,
+      labels: defaults.map((node) => nodeTypes[node.type]?.label || node.type)
+    });
+  }
 
   const violation = slotMinimumViolationAfterRemoving(next, new Set(), nodeTypes);
   if (violation) {
@@ -542,7 +555,44 @@ function planContentMove(record, nodeTypes, nodes, drop) {
       };
     }
   }
-  return { record: next };
+  return refilled.length ? { record: next, refilled } : { record: next };
+}
+
+/**
+ * Why the row under the pointer offers no drop position for `nodes`, or null
+ * when it offers one (or has nothing to explain). `hovered` is a node row
+ * `{ nodeId }` (inside each of its slots, or before/after it) or a slot label
+ * row `{ parentId, slotName }`. Reasons from slots that accept the dragged
+ * types (e.g. "Columns allows at most 4 items") win over type mismatches.
+ */
+function contentDropHint(record, nodeTypes, nodes, hovered) {
+  if (!record || !nodes?.length || !hovered) return null;
+  const candidates = [];
+  if (hovered.slotName) {
+    candidates.push({ parentId: hovered.parentId, slotName: hovered.slotName, targetId: hovered.parentId, position: "inside" });
+  } else if (hovered.nodeId) {
+    const node = getNode(record, hovered.nodeId);
+    if (!node) return null;
+    for (const slotName of Object.keys(nodeTypes[node.type]?.slots ?? {})) {
+      candidates.push({ parentId: node.id, slotName, targetId: node.id, position: "inside" });
+    }
+    const location = findLocation(record, node.id);
+    if (location) {
+      for (const position of ["before", "after"]) {
+        candidates.push({ parentId: location.parentId, slotName: location.slotName, targetId: node.id, position });
+      }
+    }
+  }
+  const errors = [];
+  for (const candidate of candidates) {
+    const plan = planContentMove(record, nodeTypes, nodes, { kind: "content-drop", ...candidate });
+    if (plan?.record) return null;
+    if (!plan?.error) continue;
+    const parent = getNode(record, candidate.parentId);
+    const allowed = nodeTypes[parent?.type]?.slots?.[candidate.slotName]?.allowed_types ?? [];
+    errors.push({ message: plan.error, accepts: nodes.every((node) => allowed.includes(node.type)) });
+  }
+  return (errors.find((error) => error.accepts) ?? errors[0])?.message ?? null;
 }
 
 /**
@@ -738,6 +788,30 @@ function uniqueCopyName(sourceName, usedNames, suffix = "copy") {
   }
   usedNames.add(candidate);
   return candidate;
+}
+
+// A duplicated or pasted record is a new record: each `slug` widget field is
+// derived again from its template (e.g. "Wohnung duplicate" ->
+// "wohnung-duplicate") and numbered when that value is already used in the
+// collection (`usedByField` maps field name -> Set and grows as values are
+// assigned, so one batch never repeats a value).
+function assignDuplicateSlugWidgetValues(record, type, usedByField) {
+  for (const [fieldName, field] of Object.entries(type?.fields ?? {})) {
+    if (field?.widget !== "slug") continue;
+    const used = usedByField.get(fieldName) ?? new Set();
+    usedByField.set(fieldName, used);
+    const current = String(record.properties?.[fieldName] ?? "");
+    const base =
+      renderSlugWidgetTemplate(field.template, record.properties ?? {}) || current;
+    if (!base) continue;
+    let candidate = base;
+    for (let counter = 2; used.has(candidate); counter += 1) {
+      candidate = `${base}-${counter}`;
+    }
+    used.add(candidate);
+    record.properties = { ...(record.properties ?? {}), [fieldName]: candidate };
+  }
+  return record;
 }
 
 function collectionCopyContext(records, collection, items, focusedId) {
@@ -1065,7 +1139,6 @@ function contentTreeSlotPresentation(node, type) {
   };
 }
 
-
 export {
   DRAG_OVERLAY_MODIFIERS,
   ICON_NAMES,
@@ -1085,6 +1158,7 @@ export {
   clampNumber,
   cloneContentNode,
   collectNodeIds,
+  assignDuplicateSlugWidgetValues,
   collectionCopyContext,
   collectionEntries,
   collectionHierarchyValue,
@@ -1093,6 +1167,7 @@ export {
   combinableContentSelection,
   combineContentNodes,
   contentDragNodes,
+  contentDropHint,
   contentInsertionModes,
   contentPasteTarget,
   contentTreeSlotPresentation,
@@ -1111,7 +1186,6 @@ export {
   nextListSelection,
   inspectorRecordFromSummary,
   instantiateNode,
-  nextTreeSelection,
   planContentMove,
   optionValue,
   readLayoutPreferences,

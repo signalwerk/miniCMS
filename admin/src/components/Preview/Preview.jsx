@@ -4,7 +4,7 @@ import { MoreHorizontal, Sparkles } from "lucide-react";
 import "./Preview.scss";
 import { getNode } from "../../model/editor.js";
 import { BrandMark } from "../Common/Common.jsx";
-import { focusPropsForNode } from "./preview.js";
+import { focusPropsForNode, previewRevealBlock } from "./preview.js";
 
 const DEVICES = [
   { id: "desktop", label: "Desktop", description: "Responsive" },
@@ -132,7 +132,11 @@ function ProjectPreviewFrame({
           behavior: view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches
             ? "instant"
             : "smooth",
-          block: nodeId === data.item.id ? "start" : "center",
+          block: previewRevealBlock({
+            isRoot: nodeId === data.item.id,
+            elementHeight: boundary.getBoundingClientRect?.().height ?? 0,
+            viewportHeight: view?.innerHeight ?? 0
+          }),
           inline: "nearest"
         });
       if (view?.requestAnimationFrame) view.requestAnimationFrame(scroll);

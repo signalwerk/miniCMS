@@ -1,4 +1,7 @@
-import { normalizeImageRotation } from "./imageGeometry.js";
+import {
+  normalizeImageRegionRatio,
+  normalizeImageRotation
+} from "./imageGeometry.js";
 import { createId } from "../../../core/id.js";
 import { imageAsset, primaryImageAsset } from "../../../core/media.js";
 
@@ -86,6 +89,7 @@ function normalizeImageValue(value) {
       ? regions.map((region, index) => {
           const id = annotationId(region?.id);
           const rotation = normalizeImageRotation(region?.rotation);
+          const ratio = normalizeImageRegionRatio(region?.ratio);
           return {
             ...(id ? { id } : {}),
             label: annotationLabel(region?.label, `Region ${index + 1}`),
@@ -97,7 +101,8 @@ function normalizeImageValue(value) {
               : Math.max(0, integer(region?.y)),
             width: Math.max(1, integer(region?.width, 1)),
             height: Math.max(1, integer(region?.height, 1)),
-            ...(rotation ? { rotation } : {})
+            ...(rotation ? { rotation } : {}),
+            ...(ratio ? { ratio } : {})
           };
         })
       : [],

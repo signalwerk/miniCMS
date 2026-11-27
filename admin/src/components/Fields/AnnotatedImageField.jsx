@@ -24,7 +24,11 @@ import {
   normalizeImageValue
 } from "../../model/image.js";
 import {
+  IMAGE_REGION_RATIOS,
   boundedImageRegion,
+  imageRegionWithRatio,
+  normalizeImageRegionRatio,
+  parseImageRegionRatio,
   imageRegionRotationFromPoint,
   imageRotationStep,
   normalizeImageRotation,
@@ -112,7 +116,106 @@ function RegionNumberInput({ label, value, min, max, step = 1, onCommit }) {
   );
 }
 
-function AnnotatedImageField({ id, field, value, collectionName, onChange }) {
+// Locks a region to a width:height ratio: Free, a common preset, or a custom
+// value such as "21:9" or "1.85".
+function RegionRatioControl({ label, value, onChange }) {
+  const isPreset = IMAGE_REGION_RATIOS.includes(value);
+  const [custom, setCustom] = useState(Boolean(value) && !isPreset);
+  const [draft, setDraft] = useState(isPreset ? "" : value || "");
+  const [invalid, setInvalid] = useState(false);
+  const customInputRef = useRef(null);
+  useEffect(() => {
+    if (value && !IMAGE_REGION_RATIOS.includes(value)) {
+      setCustom(true);
+      setDraft(value);
+    } else if (value) {
+      setCustom(false);
+    }
+    setInvalid(false);
+  }, [value]);
+
+  function commitDraft() {
+    const text = draft.trim();
+    if (!text) {
+      setInvalid(false);
+      onChange("");
+      return;
+    }
+    const normalized = normalizeImageRegionRatio(text);
+    setInvalid(!normalized);
+    if (normalized) onChange(normalized);
+  }
+
+  return (
+    <div className="image-region-ratio">
+      <label>
+        <span>Ratio</span>
+        <select
+          aria-label={`${label} ratio lock`}
+          value={custom ? "custom" : value || ""}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (next === "custom") {
+              setCustom(true);
+              setDraft(value || "");
+              requestAnimationFrame(() => customInputRef.current?.focus());
+              return;
+            }
+            setCustom(false);
+            setInvalid(false);
+            onChange(next);
+          }}
+        >
+          <option value="">Free</option>
+          {IMAGE_REGION_RATIOS.map((ratio) => (
+            <option key={ratio} value={ratio}>{ratio}</option>
+          ))}
+          <option value="custom">Custom…</option>
+        </select>
+      </label>
+      {custom && (
+        <label>
+          <span>Custom ratio</span>
+          <input
+            ref={customInputRef}
+            aria-label={`${label} custom ratio`}
+            aria-invalid={invalid || undefined}
+            placeholder="21:9"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={commitDraft}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.stopPropagation();
+                event.currentTarget.blur();
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setDraft(value || "");
+                setInvalid(false);
+                event.currentTarget.blur();
+              }
+            }}
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
+// `editorOnly` renders just the Regions & points dialog, already open, for a
+// caller that edits another record's image in place; closing it calls
+// `onEditorClose`.
+function AnnotatedImageField({
+  id,
+  field,
+  value,
+  collectionName,
+  onChange,
+  editorOnly = false,
+  onEditorClose
+}) {
   const api = useAdapter();
   const canvasRef = useRef(null);
   const closeButtonRef = useRef(null);
@@ -128,7 +231,13 @@ function AnnotatedImageField({ id, field, value, collectionName, onChange }) {
     value: null
   });
   const [selection, setSelection] = useState(null);
-  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(editorOnly);
+  useEffect(() => {
+    // Editor-only mode has no trigger of its own: return focus to the opener.
+    if (editorOnly && document.activeElement instanceof HTMLElement) {
+      editorTriggerRef.current = document.activeElement;
+    }
+  }, []);
   const serializedValue = JSON.stringify(value ?? "");
   const asset = imageAssetValue(image);
   const assetKey = imageAssetKey(image);
@@ -226,7 +335,7 @@ function AnnotatedImageField({ id, field, value, collectionName, onChange }) {
     function handleEscape(event) {
       if (event.key === "Escape") {
         event.preventDefault();
-        setEditorOpen(false);
+        closeEditor();
         return;
       }
       if (event.key !== "Tab") return;
@@ -252,6 +361,11 @@ function AnnotatedImageField({ id, field, value, collectionName, onChange }) {
       editorTriggerRef.current?.focus();
     };
   }, [editorOpen]);
+
+  function closeEditor() {
+    setEditorOpen(false);
+    onEditorClose?.();
+  }
 
   function commit(change) {
     const current = ensureImageAnnotationIds(imageRef.current);
@@ -285,6 +399,17 @@ function AnnotatedImageField({ id, field, value, collectionName, onChange }) {
       const current = next.regions[index];
       if (!current) return;
       next.regions[index] = boundedImageRegion(change(current), imageSize);
+    });
+  }
+
+  // Setting a lock reshapes the region to it at once, keeping its width.
+  function setRegionRatio(index, ratio) {
+    updateRegion(index, (current) => {
+      const next = { ...current };
+      if (ratio) next.ratio = ratio;
+      else delete next.ratio;
+      const parsed = parseImageRegionRatio(ratio);
+      return parsed ? imageRegionWithRatio(next, parsed, imageSize) : next;
     });
   }
 
@@ -403,7 +528,8 @@ function AnnotatedImageField({ id, field, value, collectionName, onChange }) {
           deltaX,
           deltaY,
           imageSize,
-          MIN_REGION_SIZE
+          MIN_REGION_SIZE,
+          parseImageRegionRatio(interaction.original.ratio)
         ),
         id: current.id
       }));
@@ -462,7 +588,8 @@ function AnnotatedImageField({ id, field, value, collectionName, onChange }) {
         delta.x,
         delta.y,
         imageSize,
-        MIN_REGION_SIZE
+        MIN_REGION_SIZE,
+        parseImageRegionRatio(region.ratio)
       )
     );
   }
@@ -693,11 +820,23 @@ function AnnotatedImageField({ id, field, value, collectionName, onChange }) {
                       value={name === "rotation" ? normalizeImageRotation(region.rotation) : region[name]}
                       min={name === "width" || name === "height" ? 1 : undefined}
                       step={name === "rotation" ? "any" : 1}
-                      onCommit={(value) => updateRegion(index, (current) => ({ ...current, [name]: value }))}
+                      onCommit={(value) => updateRegion(index, (current) => {
+                        const next = { ...current, [name]: value };
+                        const ratio = parseImageRegionRatio(current.ratio);
+                        // A locked ratio makes the other side follow width/height.
+                        return ratio && (name === "width" || name === "height")
+                          ? imageRegionWithRatio(next, ratio, imageSize, name)
+                          : next;
+                      })}
                     />
                   </label>
                 ))}
               </div>
+              <RegionRatioControl
+                label={`Region ${index + 1}`}
+                value={region.ratio || ""}
+                onChange={(ratio) => setRegionRatio(index, ratio)}
+              />
             </div>
           ))}
         </section>
@@ -753,6 +892,90 @@ function AnnotatedImageField({ id, field, value, collectionName, onChange }) {
 
   const annotationCount = image.regions.length + image.points.length;
   const dialogTitleId = `${id}-annotation-dialog-title`;
+
+  const editorDialog = editorOpen && createPortal(
+    <div
+      className="dialog-backdrop image-editor-backdrop"
+      role="presentation"
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) closeEditor();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="dialog image-editor-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={dialogTitleId}
+      >
+        <p id={rotationInstructionsId} className="visually-hidden">
+          Region rotation uses one-degree steps. Hold Option or Alt while
+          dragging to disable snapping, or Shift to snap to 45-degree steps.
+          With arrow keys, Option or Alt adjusts rotation by 0.1 degrees.
+        </p>
+        <div className="dialog__top">
+          <span className="dialog__icon">
+            <Maximize2 size={18} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id={dialogTitleId}>Regions &amp; points</h2>
+            <p>{imageSize ? `${imageSize.width} × ${imageSize.height} px` : imageFilename(image)}</p>
+          </div>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            aria-label="Close image annotations"
+            onClick={closeEditor}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="image-editor-dialog__toolbar">
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={!imageSize}
+            onClick={addRegion}
+          >
+            <Maximize2 size={14} />
+            Add region
+          </button>
+          <button
+            type="button"
+            className="button button--secondary"
+            disabled={!imageSize}
+            onClick={addPoint}
+          >
+            <Plus size={14} />
+            Add point
+          </button>
+        </div>
+
+        <div className="image-editor-dialog__body">
+          <div className="image-editor-dialog__stage">
+            {annotationCanvas}
+          </div>
+          <aside className="image-editor-dialog__annotations">
+            {annotationLists}
+          </aside>
+        </div>
+
+        <div className="dialog__footer">
+          <button
+            type="button"
+            className="button"
+            onClick={closeEditor}
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+
+  if (editorOnly) return editorDialog || null;
 
   return (
     <div
@@ -889,87 +1112,7 @@ function AnnotatedImageField({ id, field, value, collectionName, onChange }) {
       )}
       {mediaUpload.duplicateDialog}
 
-      {editorOpen && createPortal(
-        <div
-          className="dialog-backdrop image-editor-backdrop"
-          role="presentation"
-          onPointerDown={(event) => {
-            if (event.target === event.currentTarget) setEditorOpen(false);
-          }}
-        >
-          <div
-            ref={dialogRef}
-            className="dialog image-editor-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={dialogTitleId}
-          >
-            <p id={rotationInstructionsId} className="visually-hidden">
-              Region rotation uses one-degree steps. Hold Option or Alt while
-              dragging to disable snapping, or Shift to snap to 45-degree steps.
-              With arrow keys, Option or Alt adjusts rotation by 0.1 degrees.
-            </p>
-            <div className="dialog__top">
-              <span className="dialog__icon">
-                <Maximize2 size={18} aria-hidden="true" />
-              </span>
-              <div>
-                <h2 id={dialogTitleId}>Regions &amp; points</h2>
-                <p>{imageSize ? `${imageSize.width} × ${imageSize.height} px` : imageFilename(image)}</p>
-              </div>
-              <button
-                ref={closeButtonRef}
-                type="button"
-                aria-label="Close image annotations"
-                onClick={() => setEditorOpen(false)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="image-editor-dialog__toolbar">
-              <button
-                type="button"
-                className="button button--secondary"
-                disabled={!imageSize}
-                onClick={addRegion}
-              >
-                <Maximize2 size={14} />
-                Add region
-              </button>
-              <button
-                type="button"
-                className="button button--secondary"
-                disabled={!imageSize}
-                onClick={addPoint}
-              >
-                <Plus size={14} />
-                Add point
-              </button>
-            </div>
-
-            <div className="image-editor-dialog__body">
-              <div className="image-editor-dialog__stage">
-                {annotationCanvas}
-              </div>
-              <aside className="image-editor-dialog__annotations">
-                {annotationLists}
-              </aside>
-            </div>
-
-            <div className="dialog__footer">
-              <button
-                type="button"
-                className="button"
-                onClick={() => setEditorOpen(false)}
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {editorDialog}
     </div>
   );
 }

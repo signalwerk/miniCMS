@@ -1,11 +1,9 @@
 import {
-  ChevronDown,
-  ChevronRight,
   FileText,
   Layers3,
   X
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import "./Trees.scss";
 import {
   DndContext,
@@ -23,13 +21,18 @@ import {
   TREE_AUTO_SCROLL,
   buildHierarchy,
   contentDragNodes,
+  contentDropHint,
   contentTreeSlotPresentation,
   cx,
   descendantIds,
   iconFor,
-  planContentMove,
-  nextTreeSelection
+  planContentMove
 } from "../../model/editor.js";
+import {
+  TreeDisclosure,
+  TreeRowButton,
+  useTreeNavigation
+} from "./treeInteraction.jsx";
 import { EmptyState } from "../Common/Common.jsx";
 
 function HiddenBadge({ label = "Hidden" }) {
@@ -63,17 +66,18 @@ function TreeDropLine({ id, data, enabled, visible, depth }) {
   );
 }
 
-function DragPreview({ drag }) {
+function DragPreview({ drag, hint = "" }) {
   if (!drag) return null;
   const Icon = iconFor(drag.icon, drag.kind === "collection" ? FileText : Layers3);
   return (
-    <div className="tree-drag-preview">
+    <div className={cx("tree-drag-preview", hint && "tree-drag-preview--blocked")}>
       <span className={cx("node-icon", `node-icon--${drag.nodeKind || "content"}`)}>
         <Icon size={14} />
       </span>
       <span>
         <small>Moving</small>
         <strong>{drag.label}</strong>
+        {hint && <em role="status">{hint}</em>}
       </span>
     </div>
   );
@@ -86,6 +90,8 @@ function CollectionTreeRow({
   childrenCount,
   isExpanded,
   selected,
+  focused,
+  tabbable,
   dragEnabled,
   insideDrop,
   onSelect,
@@ -114,38 +120,31 @@ function CollectionTreeRow({
     disabled: !insideDrop
   });
   return (
-    <button
-      ref={setDraggableNodeRef}
-      type="button"
+    <TreeRowButton
+      id={item.id}
       className={cx(
-        "tree-row",
         item.hidden && "tree-row--hidden",
-        selected && "tree-row--selected",
         dragEnabled && "tree-row--draggable",
         insideDrop && "tree-row--drop-available",
         insideDrop && isInsideDropOver && "tree-row--drop-inside",
         isDragging && "tree-row--dragging"
       )}
-      style={{ "--depth": depth }}
-      aria-pressed={selected}
-      onClick={(event) => {
-        event.stopPropagation();
-        onSelect(item.id, event);
-      }}
-      {...attributes}
-      {...listeners}
+      depth={depth}
+      selected={selected}
+      focused={focused}
+      tabbable={tabbable}
+      dragRef={setDraggableNodeRef}
+      dragAttributes={attributes}
+      dragListeners={listeners}
+      onSelect={onSelect}
     >
       <span ref={setInsideDropRef} className="tree-row__inside-drop-target" />
-      <span
-        className={cx("tree-row__toggle", !childrenCount && "is-empty")}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (childrenCount) onToggle(item.id);
-        }}
-      >
-        {childrenCount &&
-          (isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
-      </span>
+      <TreeDisclosure
+        id={item.id}
+        expandable={Boolean(childrenCount)}
+        expanded={isExpanded}
+        onToggle={onToggle}
+      />
       <span className="tree-row__type-icon">
         <Icon size={15} strokeWidth={1.7} />
         {item.hidden && (
@@ -153,7 +152,7 @@ function CollectionTreeRow({
         )}
       </span>
       <span className="tree-row__label">{item.title}</span>
-    </button>
+    </TreeRowButton>
   );
 }
 
@@ -163,9 +162,11 @@ function CollectionTree({
   nodeTypes = {},
   selectedIds,
   selectionAnchor,
+  focusId = "",
   onSelectionChange,
   expanded,
-  onToggle,
+  onExpansionChange,
+  onDeleteSelection = null,
   onMove,
   dragEnabled,
   search
@@ -223,16 +224,63 @@ function CollectionTree({
     return result;
   }, [expanded, hierarchy, normalizedSearch, visibleIds]);
 
-  function selectItem(id, event) {
-    const next = nextTreeSelection(
-      selectedIds,
-      selectionAnchor,
-      id,
-      orderedIds,
-      event
+  // Hierarchy lookups for the shared tree navigation: rows are item ids,
+  // children come from the (search-filtered) hierarchy.
+  const { itemById, parentOf } = useMemo(() => {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const byHierarchyId = new Map(
+      items.map((item) => [item.hierarchy_id || item.id, item])
     );
-    onSelectionChange({ ...next, activeId: id });
-  }
+    const parents = new Map();
+    for (const item of items) {
+      const parentItem = item.parent ? byHierarchyId.get(item.parent) : null;
+      if (parentItem) parents.set(item.id, parentItem.id);
+    }
+    return { itemById: byId, parentOf: parents };
+  }, [items]);
+  const childIdsOf = (id) => {
+    const item = itemById.get(id);
+    if (!item) return [];
+    return (hierarchy.get(item.hierarchy_id || item.id) ?? [])
+      .filter((child) => !visibleIds || visibleIds.has(child.id))
+      .map((child) => child.id);
+  };
+  const descendantIdsOf = (id) => {
+    const result = new Set();
+    const visit = (itemId) => {
+      const item = itemById.get(itemId);
+      for (const child of hierarchy.get(item?.hierarchy_id || itemId) ?? []) {
+        if (result.has(child.id)) continue;
+        result.add(child.id);
+        visit(child.id);
+      }
+    };
+    visit(id);
+    return result;
+  };
+  const {
+    treeRef,
+    visibleFocusId,
+    selectItem,
+    toggleNode,
+    handleKeyDown
+  } = useTreeNavigation({
+    orderedIds,
+    parentOf,
+    childIdsOf,
+    descendantIdsOf,
+    isExpandable: (id) => childIdsOf(id).length > 0,
+    isExpanded: (id) => Boolean(normalizedSearch) || expanded.has(id),
+    // While searching every match is shown expanded; Right/Left only move.
+    expansionLocked: Boolean(normalizedSearch),
+    selectedIds,
+    anchorId: selectionAnchor,
+    focusId,
+    disabled: Boolean(activeDrag),
+    onSelectionChange,
+    onExpansionChange: (ids, expand) => onExpansionChange?.(ids, expand),
+    onDeleteSelection
+  });
 
   function canDropAt(parent, targetId, position) {
     const draggedItem = activeDrag?.item;
@@ -301,6 +349,10 @@ function CollectionTree({
             childrenCount={children.length}
             isExpanded={isExpanded}
             selected={selectedIds.has(item.id)}
+            focused={visibleFocusId === item.id}
+            tabbable={
+              visibleFocusId ? visibleFocusId === item.id : orderedIds[0] === item.id
+            }
             dragEnabled={dragEnabled}
             insideDrop={
               insideDropEnabled
@@ -313,7 +365,7 @@ function CollectionTree({
                 : null
             }
             onSelect={selectItem}
-            onToggle={onToggle}
+            onToggle={toggleNode}
           />
           {children.length > 0 &&
             isExpanded &&
@@ -350,7 +402,9 @@ function CollectionTree({
         if (drag && drop) onMove(drag, drop);
       }}
     >
-      <div className="tree">{renderBranch()}</div>
+      <div ref={treeRef} className="tree collection-tree" onKeyDown={handleKeyDown}>
+        {renderBranch()}
+      </div>
       <DragOverlay dropAnimation={null} modifiers={DRAG_OVERLAY_MODIFIERS}>
         <DragPreview drag={activeDrag} />
       </DragOverlay>
@@ -367,6 +421,8 @@ function ContentNodeRow({
   hasChildren,
   isExpanded,
   selected,
+  focused,
+  tabbable,
   source,
   dragEnabled,
   insideDrop,
@@ -399,44 +455,38 @@ function ContentNodeRow({
     disabled: !insideDrop
   });
   return (
-    <button
-      ref={setDraggableNodeRef}
-      type="button"
+    <TreeRowButton
+      id={node.id}
       className={cx(
-        "tree-row tree-row--content",
+        "tree-row--content",
         node.properties?.hidden && "tree-row--hidden",
-        selected && "tree-row--selected",
         !isRoot && dragEnabled && "tree-row--draggable",
         insideDrop && "tree-row--drop-available",
         insideDrop && isInsideDropOver && "tree-row--drop-inside",
         isDragging && "tree-row--dragging"
       )}
-      style={{ "--depth": depth }}
-      aria-pressed={selected}
-      onClick={(event) => {
-        event.stopPropagation();
-        onSelect(node.id, event);
-      }}
-      {...attributes}
-      {...listeners}
+      depth={depth}
+      selected={selected}
+      focused={focused}
+      tabbable={tabbable}
+      dragRef={setDraggableNodeRef}
+      dragAttributes={attributes}
+      dragListeners={listeners}
+      onSelect={onSelect}
     >
       <span ref={setInsideDropRef} className="tree-row__inside-drop-target" />
-      <span
-        className={cx("tree-row__toggle", !hasChildren && "is-empty")}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (hasChildren) onToggle(node.id);
-        }}
-      >
-        {hasChildren &&
-          (isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
-      </span>
+      <TreeDisclosure
+        id={node.id}
+        expandable={hasChildren}
+        expanded={isExpanded}
+        onToggle={onToggle}
+      />
       <span className={cx("node-icon", `node-icon--${type.kind || "content"}`)}>
         <Icon size={14} strokeWidth={1.8} />
         {node.properties?.hidden && <HiddenBadge />}
       </span>
       <span className="tree-row__label">{label}</span>
-    </button>
+    </TreeRowButton>
   );
 }
 
@@ -474,6 +524,8 @@ function ContentSlotRow({
         dropEnabled && isOver && "slot-label--drop-inside"
       )}
       style={{ "--depth": depth }}
+      data-tree-slot-parent={parentId}
+      data-tree-slot-name={slotName}
       aria-label={`${slotLabel} slot in ${parentLabel}`}
       aria-pressed={selected}
       onClick={(event) => {
@@ -492,10 +544,12 @@ function ContentTree({
   selectedIds,
   selectedSlot,
   selectionAnchor,
+  focusId = "",
   onSelectionChange,
   onSlotSelectionChange,
   expanded,
-  onToggle,
+  onExpansionChange,
+  onDeleteSelection,
   onMove,
   dragEnabled
 }) {
@@ -504,8 +558,19 @@ function ContentTree({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor)
   );
-  const orderedIds = useMemo(() => {
+  // Every visible row, in display order, as one continuous list; plus each
+  // node's parent for Left/Right navigation.
+  const { orderedIds, parentOf, nodeById } = useMemo(() => {
     const result = [];
+    const parents = new Map();
+    const nodes = new Map();
+    const index = (node, parentId) => {
+      nodes.set(node.id, node);
+      if (parentId) parents.set(node.id, parentId);
+      for (const children of Object.values(node.slots ?? {})) {
+        children.forEach((child) => index(child, node.id));
+      }
+    };
     const walk = (node) => {
       result.push(node.id);
       if (!expanded.has(node.id)) return;
@@ -513,20 +578,42 @@ function ContentTree({
         children.forEach(walk);
       }
     };
-    if (record) walk(record);
-    return result;
+    if (record) {
+      index(record, "");
+      walk(record);
+    }
+    return { orderedIds: result, parentOf: parents, nodeById: nodes };
   }, [expanded, record]);
-
-  function selectItem(id, event) {
-    const next = nextTreeSelection(
-      selectedIds,
-      selectionAnchor,
-      id,
-      orderedIds,
-      event
-    );
-    onSelectionChange({ ...next, activeId: id });
-  }
+  const isContentExpandable = (id) => {
+    const node = nodeById.get(id);
+    return Boolean(node) &&
+      contentTreeSlotPresentation(node, nodeTypes[node.type] ?? {}).expandable;
+  };
+  const {
+    treeRef,
+    visibleFocusId,
+    selectItem,
+    toggleNode,
+    handleKeyDown: handleTreeKeyDown
+  } = useTreeNavigation({
+    orderedIds,
+    parentOf,
+    childIdsOf: (id) =>
+      Object.values(nodeById.get(id)?.slots ?? {}).flat().map((child) => child.id),
+    descendantIdsOf: (id) => {
+      const node = nodeById.get(id);
+      return node ? descendantIds(node) : new Set();
+    },
+    isExpandable: isContentExpandable,
+    isExpanded: (id) => expanded.has(id),
+    selectedIds,
+    anchorId: selectionAnchor,
+    focusId,
+    disabled: Boolean(activeDrag),
+    onSelectionChange,
+    onExpansionChange: (ids, expand) => onExpansionChange?.(ids, expand),
+    onDeleteSelection
+  });
 
   // A multi-selection drag moves every selected top-level node, so a drop
   // position is only offered when the whole set fits there.
@@ -534,6 +621,30 @@ function ContentTree({
     () => (activeDrag ? contentDragNodes(record, selectedIds, activeDrag.nodeId) : []),
     [activeDrag, record, selectedIds]
   );
+
+  // While a pointer drag hovers a row that offers no drop position, the drag
+  // preview says why (e.g. "Columns allows at most 4 items").
+  const [dragHint, setDragHint] = useState("");
+  const hoveredKeyRef = useRef("");
+  function updateDragHint({ activatorEvent, delta }) {
+    if (!activatorEvent || typeof activatorEvent.clientX !== "number") return;
+    const element = document
+      .elementFromPoint(activatorEvent.clientX + delta.x, activatorEvent.clientY + delta.y)
+      ?.closest?.("[data-tree-id], [data-tree-slot-parent]");
+    const hovered = element?.dataset.treeSlotParent
+      ? { parentId: element.dataset.treeSlotParent, slotName: element.dataset.treeSlotName }
+      : element?.dataset.treeId
+        ? { nodeId: element.dataset.treeId }
+        : null;
+    const key = hovered ? `${hovered.nodeId ?? ""}|${hovered.parentId ?? ""}|${hovered.slotName ?? ""}` : "";
+    if (key === hoveredKeyRef.current) return;
+    hoveredKeyRef.current = key;
+    setDragHint(hovered ? contentDropHint(record, nodeTypes, dragNodes, hovered) ?? "" : "");
+  }
+  function endDragHint() {
+    hoveredKeyRef.current = "";
+    setDragHint("");
+  }
 
   function canDropAt(parentId, slotName, targetId, position) {
     if (!activeDrag) return false;
@@ -607,11 +718,13 @@ function ContentTree({
           hasChildren={hasChildren}
           isExpanded={isExpanded}
           selected={selectedIds.has(node.id)}
+          focused={visibleFocusId === node.id}
+          tabbable={visibleFocusId ? visibleFocusId === node.id : isRoot}
           source={source}
           dragEnabled={dragEnabled}
           insideDrop={insideDrop}
           onSelect={selectItem}
-          onToggle={onToggle}
+          onToggle={toggleNode}
         />
         {hasChildren &&
           isExpanded &&
@@ -679,15 +792,22 @@ function ContentTree({
       autoScroll={TREE_AUTO_SCROLL}
       collisionDetection={pointerWithin}
       onDragStart={({ active }) => setActiveDrag(active.data.current)}
-      onDragCancel={() => setActiveDrag(null)}
+      onDragMove={updateDragHint}
+      onDragCancel={() => {
+        setActiveDrag(null);
+        endDragHint();
+      }}
       onDragEnd={({ active, over }) => {
         const drag = active.data.current;
         const drop = over?.data.current;
         setActiveDrag(null);
+        endDragHint();
         if (drag && drop) onMove(drag, drop);
       }}
     >
-      <div className="tree content-tree">{renderNode(record, 0, true, null, true)}</div>
+      <div ref={treeRef} className="tree content-tree" onKeyDown={handleTreeKeyDown}>
+        {renderNode(record, 0, true, null, true)}
+      </div>
       <DragOverlay dropAnimation={null} modifiers={DRAG_OVERLAY_MODIFIERS}>
         <DragPreview
           drag={
@@ -695,6 +815,7 @@ function ContentTree({
               ? { ...activeDrag, label: `${dragNodes.length} items` }
               : activeDrag
           }
+          hint={dragHint}
         />
       </DragOverlay>
     </DndContext>

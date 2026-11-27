@@ -296,6 +296,29 @@ function InsertionDialog({
   );
 }
 
+// After Command/Ctrl+D confirms a dialog, auto-repeat keydowns from the still
+// held key must not reach the browser, which would open its bookmark prompt
+// once the dialog has closed. Swallow them until the key is released.
+function swallowHeldConfirmShortcut() {
+  function onKeyDown(event) {
+    if (!isDiscardShortcut(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  function stop() {
+    document.removeEventListener("keydown", onKeyDown, true);
+    document.removeEventListener("keyup", onKeyUp, true);
+    window.removeEventListener("blur", stop);
+  }
+  function onKeyUp(event) {
+    const key = String(event.key).toLocaleLowerCase();
+    if (key === "d" || key === "meta" || key === "control") stop();
+  }
+  document.addEventListener("keydown", onKeyDown, true);
+  document.addEventListener("keyup", onKeyUp, true);
+  window.addEventListener("blur", stop);
+}
+
 function ConfirmationDialog({
   title,
   description,
@@ -315,6 +338,8 @@ function ConfirmationDialog({
   const previousFocusRef = useRef(document.activeElement);
   const busy = Boolean(busyAction);
   const hasSecondaryAction = Boolean(onSecondary && secondaryLabel);
+  // Command/Ctrl+D confirms every destructive dialog (deletes and discards).
+  const confirmShortcut = discard || danger;
 
   useEffect(() => {
     const previousFocus = previousFocusRef.current;
@@ -329,10 +354,15 @@ function ConfirmationDialog({
     function handleKeyboard(event) {
       const backdrops = document.querySelectorAll(".dialog-backdrop");
       if (backdrops[backdrops.length - 1] !== backdropRef.current) return;
-      if (discard && isDiscardShortcut(event)) {
+      if (confirmShortcut && isDiscardShortcut(event)) {
+        // Always claim the shortcut so the browser never opens its bookmark
+        // prompt while a destructive dialog is open, even when busy.
         event.preventDefault();
         event.stopPropagation();
-        if (!busy) void runAction(onConfirm, "confirm");
+        if (!busy && !event.repeat) {
+          swallowHeldConfirmShortcut();
+          void runAction(onConfirm, "confirm");
+        }
         return;
       }
       if (isSaveShortcut(event)) {
@@ -366,7 +396,7 @@ function ConfirmationDialog({
     }
     document.addEventListener("keydown", handleKeyboard, true);
     return () => document.removeEventListener("keydown", handleKeyboard, true);
-  }, [busy, discard, hasSecondaryAction, onCancel, onConfirm, onSecondary]);
+  }, [busy, confirmShortcut, hasSecondaryAction, onCancel, onConfirm, onSecondary]);
 
   async function runAction(action, name) {
     setBusyAction(name);
@@ -454,7 +484,7 @@ function ConfirmationDialog({
                 : undefined
             }
             disabled={busy}
-            aria-keyshortcuts={discard ? "Meta+D Control+D" : undefined}
+            aria-keyshortcuts={confirmShortcut ? "Meta+D Control+D" : undefined}
           >
             {busyAction === "confirm" ? (
               <Spinner small />
@@ -464,7 +494,7 @@ function ConfirmationDialog({
               <Check size={15} />
             )}
             {confirmLabel}
-            {discard && <PrimaryShortcut keyName="D" />}
+            {confirmShortcut && <PrimaryShortcut keyName="D" />}
           </button>
           {hasSecondaryAction && (
             <button

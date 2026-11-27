@@ -6,8 +6,10 @@ import {
   cloneContentNode,
   collectNodeIds,
   combinableContentSelection,
+  assignDuplicateSlugWidgetValues,
   combineContentNodes,
   contentDragNodes,
+  contentDropHint,
   contentInsertionModes,
   contentPasteTarget,
   contentTreeSlotPresentation,
@@ -935,4 +937,117 @@ test("combining joins markdown into the first node and removes the rest", () => 
     hidden: false
   });
   assert.equal(combineRecord.slots.content.length, 5, "input is untouched");
+});
+
+test("moving a grid's only column refills the source grid with its default column", () => {
+  const nodeTypes = {
+    page: { slots: { content: { label: "Content", allowed_types: ["grid"] } } },
+    grid: {
+      label: "Grid",
+      slots: {
+        columns: { label: "Columns", allowed_types: ["column"], min: 1, max: 4, default: [{ type: "column" }] }
+      }
+    },
+    column: { label: "Column", fields: {}, slots: { content: { label: "Column content", allowed_types: [] } } }
+  };
+  const column = (id) => ({ id, type: "column", properties: {}, slots: { content: [] } });
+  const record = {
+    id: "page",
+    type: "page",
+    properties: {},
+    slots: {
+      content: [
+        { id: "g1", type: "grid", properties: {}, slots: { columns: [column("c1")] } },
+        { id: "g2", type: "grid", properties: {}, slots: { columns: [column("c2")] } }
+      ]
+    }
+  };
+  const plan = planContentMove(record, nodeTypes, [record.slots.content[0].slots.columns[0]], {
+    kind: "content-drop",
+    parentId: "g2",
+    slotName: "columns",
+    targetId: "g2",
+    position: "inside"
+  });
+  assert.ok(plan?.record, plan?.error);
+  const [g1, g2] = plan.record.slots.content;
+  assert.deepEqual(g2.slots.columns.map((node) => node.id), ["c2", "c1"]);
+  assert.equal(g1.slots.columns.length, 1);
+  assert.equal(g1.slots.columns[0].type, "column");
+  assert.notEqual(g1.slots.columns[0].id, "c1");
+  assert.deepEqual(plan.refilled, [{ parentId: "g1", slotName: "columns", labels: ["Column"] }]);
+
+  // Without a configured default the minimum still blocks the move.
+  const strictTypes = structuredClone(nodeTypes);
+  delete strictTypes.grid.slots.columns.default;
+  const blocked = planContentMove(record, strictTypes, [record.slots.content[0].slots.columns[0]], {
+    kind: "content-drop",
+    parentId: "g2",
+    slotName: "columns",
+    targetId: "g2",
+    position: "inside"
+  });
+  assert.match(blocked.error, /requires at least 1/);
+});
+
+test("explains why a hovered row offers no drop position", () => {
+  const nodeTypes = {
+    page: { slots: { content: { label: "Page content", allowed_types: ["grid", "text"] } } },
+    grid: { label: "Grid", slots: { columns: { label: "Columns", allowed_types: ["column"], min: 1, max: 2 } } },
+    column: { label: "Column", slots: { content: { label: "Column content", allowed_types: ["text"] } } },
+    text: { label: "Text" }
+  };
+  const column = (id) => ({ id, type: "column", properties: {}, slots: { content: [] } });
+  const record = {
+    id: "page",
+    type: "page",
+    properties: {},
+    slots: {
+      content: [
+        { id: "g1", type: "grid", properties: {}, slots: { columns: [column("a"), column("b")] } },
+        { id: "g2", type: "grid", properties: {}, slots: { columns: [column("c"), column("d")] } },
+        { id: "t", type: "text", properties: {}, slots: {} }
+      ]
+    }
+  };
+  const moving = [record.slots.content[0].slots.columns[0]];
+  // Over the full grid, its row, one of its columns and its slot label row.
+  assert.equal(contentDropHint(record, nodeTypes, moving, { nodeId: "g2" }), "Columns allows at most 2 items.");
+  assert.equal(contentDropHint(record, nodeTypes, moving, { nodeId: "c" }), "Columns allows at most 2 items.");
+  assert.equal(contentDropHint(record, nodeTypes, moving, { parentId: "g2", slotName: "columns" }), "Columns allows at most 2 items.");
+  // A row that offers a position needs no hint.
+  assert.equal(contentDropHint(record, nodeTypes, moving, { nodeId: "b" }), null);
+  // Only type mismatches: that reason is shown.
+  assert.equal(contentDropHint(record, nodeTypes, moving, { nodeId: "t" }), "Page content does not accept Column.");
+});
+
+test("duplicates derive slug-widget values again and keep them unique", () => {
+  const type = {
+    fields: {
+      title: { widget: "string" },
+      slug: { widget: "slug", template: "{{title}}" }
+    }
+  };
+  const used = new Map([["slug", new Set(["wohnung", "studio"])]]);
+
+  const duplicate = assignDuplicateSlugWidgetValues(
+    { properties: { title: "Wohnung duplicate", slug: "wohnung" } },
+    type,
+    used
+  );
+  assert.equal(duplicate.properties.slug, "wohnung-duplicate");
+
+  // A paste keeps the title, so the derived value is numbered.
+  const pasted = assignDuplicateSlugWidgetValues(
+    { properties: { title: "Wohnung", slug: "wohnung" } },
+    type,
+    used
+  );
+  assert.equal(pasted.properties.slug, "wohnung-2");
+  const again = assignDuplicateSlugWidgetValues(
+    { properties: { title: "Wohnung", slug: "wohnung" } },
+    type,
+    used
+  );
+  assert.equal(again.properties.slug, "wohnung-3");
 });

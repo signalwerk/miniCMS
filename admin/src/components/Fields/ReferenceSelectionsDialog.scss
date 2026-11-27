@@ -199,6 +199,15 @@
   color: #d9dad3;
 }
 
+// Entry into the image's own Regions & points editor, under the pickers.
+.reference-selections-dialog__edit {
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+  padding-top: 14px;
+  border-top: 1px solid #2d2f2a;
+}
+
 .reference-selections-dialog__controls strong {
   @extend %type-normal-bold;
 }

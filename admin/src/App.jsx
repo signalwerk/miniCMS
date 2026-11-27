@@ -56,6 +56,7 @@ import {
   clampNumber,
   cloneContentNode,
   collectNodeIds,
+  assignDuplicateSlugWidgetValues,
   collectionCopyContext,
   collectionEntries,
   collectionHierarchyValue,
@@ -75,7 +76,6 @@ import {
   isInspectorFocusShortcut,
   isSaveShortcut,
   inspectorRecordFromSummary,
-  nextTreeSelection,
   planContentMove,
   readLayoutPreferences,
   refreshGeneratedIdFields,
@@ -91,6 +91,7 @@ import {
   uniqueCopyName,
   updateNode
 } from "./model/editor.js";
+import { treeActiveId } from "./model/treeNavigation.js";
 import {
   firstSeededDescendant,
   instantiateNode
@@ -134,8 +135,15 @@ export default function App({ PreviewComponent = null }) {
   const [selectedId, setSelectedId] = useState("");
   const [selectedRecordIds, setSelectedRecordIds] = useState(new Set());
   const [recordSelectionAnchor, setRecordSelectionAnchor] = useState("");
+  // Page-tree focus, tied to the selection Set it was set with: any other code
+  // path that replaces `selectedRecordIds` takes focus back to the record.
+  const [recordFocus, setRecordFocus] = useState(null);
   const [selectedContentIds, setSelectedContentIds] = useState(new Set());
   const [contentSelectionAnchor, setContentSelectionAnchor] = useState("");
+  // Content-tree focus may sit on an unselected row (Command–arrow, Command-
+  // click to deselect). It is tied to the inspected `selectedId` it was set
+  // with, so any other code path that changes `selectedId` takes focus along.
+  const [contentFocus, setContentFocus] = useState(null);
   const [selectedContentSlot, setSelectedContentSlot] = useState(null);
   const [pageExpanded, setPageExpanded] = useState(new Set());
   const [contentExpanded, setContentExpanded] = useState(new Set());
@@ -215,6 +223,12 @@ export default function App({ PreviewComponent = null }) {
     record ?? (loading && isTableView ? loadingRecordSummary : null);
   const inspectorNode = getNode(inspectorRecord, selectedId);
   const selectedNode = getNode(record, selectedId);
+  const contentFocusId =
+    contentFocus &&
+    contentFocus.forSelectedId === selectedId &&
+    (!contentFocus.id || getNode(record, contentFocus.id))
+      ? contentFocus.id
+      : selectedId;
   const selectedNodePath = getNodePath(record, selectedId);
   const selectedSlotTarget = useMemo(
     () => selectedContentSlotTarget(record, nodeTypes, selectedContentSlot),
@@ -1001,11 +1015,29 @@ export default function App({ PreviewComponent = null }) {
     });
   }
 
-  function changeCollectionSelection({ selectedIds, anchorId, activeId }) {
+  // The open record follows the inspected row (`treeActiveId`): moving focus,
+  // growing a multi-selection, or deselecting while focus remains (Command-
+  // click, collapsing a parent) keeps the current record open. Clearing
+  // selection and focus (Escape) closes it, like clicking empty space.
+  function changeCollectionSelection({ selectedIds, anchorId, focusId = "" }) {
+    const activeId = treeActiveId({ selectedIds, focusId });
+    const focus = { id: focusId, forSelection: selectedIds };
+    if (!selectedIds.size && !focusId) {
+      clearCollectionSelection({ selectedIds, focus });
+      return;
+    }
+    if (!activeId) {
+      setActiveTreeSelection("collection");
+      setSelectedRecordIds(selectedIds);
+      setRecordSelectionAnchor(anchorId);
+      setRecordFocus(focus);
+      return;
+    }
     const applySelection = () => {
       setActiveTreeSelection("collection");
       setSelectedRecordIds(selectedIds);
       setRecordSelectionAnchor(anchorId);
+      setRecordFocus(focus);
       if (activeId !== record?.id) {
         return loadRecord(activeCollection, activeId);
       }
@@ -1019,15 +1051,19 @@ export default function App({ PreviewComponent = null }) {
     else runAfterDiscardCheck(applySelection);
   }
 
-  function clearCollectionSelection() {
+  function clearCollectionSelection({ selectedIds = new Set(), focus = null } = {}) {
     if (isSingleton) return;
-    if (!selectedRecordIds.size && !record) return;
+    if (!selectedRecordIds.size && !record) {
+      setRecordFocus(focus);
+      return;
+    }
     runAfterDiscardCheck(() => {
       selectionLoadTokenRef.current += 1;
       setLoading(false);
       setActiveTreeSelection("collection");
-      setSelectedRecordIds(new Set());
+      setSelectedRecordIds(selectedIds);
       setRecordSelectionAnchor("");
+      setRecordFocus(focus);
       setSelectedContentIds(new Set());
       setContentSelectionAnchor("");
       setSelectedId("");
@@ -1036,11 +1072,16 @@ export default function App({ PreviewComponent = null }) {
     });
   }
 
-  function changeContentSelection({ selectedIds, anchorId, activeId }) {
+  function changeContentSelection({ selectedIds, anchorId, focusId, activeId }) {
+    const nextActiveId =
+      activeId ?? treeActiveId({ selectedIds, focusId: focusId ?? "" });
     setActiveTreeSelection("content");
     setSelectedContentIds(selectedIds);
     setContentSelectionAnchor(anchorId);
-    setSelectedId(activeId);
+    setSelectedId(nextActiveId);
+    setContentFocus(
+      focusId !== undefined ? { id: focusId, forSelectedId: nextActiveId } : null
+    );
     setSelectedContentSlot(null);
   }
 
@@ -1051,6 +1092,7 @@ export default function App({ PreviewComponent = null }) {
     setSelectedContentIds(new Set());
     setContentSelectionAnchor("");
     setSelectedId("");
+    setContentFocus(null);
     setSelectedContentSlot({
       parentId: target.parentId,
       slotName: target.slotName
@@ -1061,10 +1103,12 @@ export default function App({ PreviewComponent = null }) {
 
   function changeContentStructureSelection(selection) {
     changeContentSelection(selection);
-    if (!record || !selection.activeId) return;
+    const revealId =
+      selection.activeId ?? treeActiveId({ ...selection, focusId: selection.focusId ?? "" });
+    if (!record || !revealId) return;
     setPreviewRevealRequest((current) => ({
       recordId: record.id,
-      nodeId: selection.activeId,
+      nodeId: revealId,
       sequence: (current?.sequence ?? 0) + 1
     }));
   }
@@ -1091,11 +1135,19 @@ export default function App({ PreviewComponent = null }) {
   }
 
   function clearContentSelection() {
-    if (!selectedContentIds.size && !selectedId && !selectedContentSlot) return;
+    if (
+      !selectedContentIds.size &&
+      !selectedId &&
+      !selectedContentSlot &&
+      !contentFocus
+    ) {
+      return;
+    }
     setActiveTreeSelection("content");
     setSelectedContentIds(new Set());
     setContentSelectionAnchor("");
     setSelectedId("");
+    setContentFocus(null);
     setSelectedContentSlot(null);
   }
 
@@ -1402,6 +1454,19 @@ export default function App({ PreviewComponent = null }) {
       const usedSlugs = new Set(
         items.map((item) => String(item.properties?.slug ?? "").replace(/^\//, ""))
       );
+      // Values each slug-widget field already uses in this collection.
+      const usedSlugWidgetValues = new Map();
+      for (const item of items) {
+        for (const [fieldName, field] of Object.entries(
+          nodeTypes[item.type]?.fields ?? {}
+        )) {
+          if (field?.widget !== "slug" || !item.properties?.[fieldName]) continue;
+          if (!usedSlugWidgetValues.has(fieldName)) {
+            usedSlugWidgetValues.set(fieldName, new Set());
+          }
+          usedSlugWidgetValues.get(fieldName).add(String(item.properties[fieldName]));
+        }
+      }
       const prepared = sourceRecords.map((sourceRecord) => {
         const oldHierarchyId = collectionHierarchyValue(
           sourceRecord,
@@ -1435,6 +1500,11 @@ export default function App({ PreviewComponent = null }) {
             ? `/${copySlug}`
             : copySlug;
         }
+        assignDuplicateSlugWidgetValues(
+          duplicate,
+          nodeTypes[duplicate.type],
+          usedSlugWidgetValues
+        );
         return {
           duplicate,
           oldHierarchyId,
@@ -2044,6 +2114,11 @@ export default function App({ PreviewComponent = null }) {
     requestDeleteSelectedContent();
   }
 
+  const canDeleteContentSelection =
+    selectedContentIds.size > 0 &&
+    !saving &&
+    !(isSingleton && selectedContentIds.has(record?.id));
+
   function insertContentNode({ choice }) {
     setActiveTreeSelection("content");
     const node = instantiateNode(choice.typeName, nodeTypes, {
@@ -2100,7 +2175,12 @@ export default function App({ PreviewComponent = null }) {
       setSelectedContentIds(new Set([drag.nodeId]));
       setContentSelectionAnchor(drag.nodeId);
     }
-    showToast(nodes.length > 1 ? `${nodes.length} items moved` : `${drag.label} moved`);
+    const moved = nodes.length > 1 ? `${nodes.length} items moved` : `${drag.label} moved`;
+    const refilledLabels = (plan.refilled ?? []).flatMap((entry) => entry.labels);
+    const refilledNote = refilledLabels.length
+      ? `; a new empty ${refilledLabels.join(", ")} keeps the source valid`
+      : "";
+    showToast(moved + refilledNote);
   }
 
   async function moveCollectionByDrag(drag, drop) {
@@ -2257,23 +2337,21 @@ export default function App({ PreviewComponent = null }) {
     });
   }
 
-  function toggleSet(setter, id) {
-    setter((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  function toggleContentExpanded(id) {
-    if (contentExpanded.has(id) && selectedSlotTarget) {
+  function changeContentExpansion(ids, expand) {
+    if (!expand && selectedSlotTarget) {
       const parentPath = getNodePath(record, selectedSlotTarget.parentId);
-      if (parentPath.some((node) => node.id === id)) {
+      if (parentPath.some((node) => ids.includes(node.id))) {
         clearContentSelection();
       }
     }
-    toggleSet(setContentExpanded, id);
+    setContentExpanded((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (expand) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   }
 
   function renderPreviewPane(onCollectionClick) {
@@ -2617,16 +2695,33 @@ export default function App({ PreviewComponent = null }) {
                 </button>
               )}
             </div>
-            <div className="rail-scroll" onClick={clearCollectionSelection}>
+            <div className="rail-scroll" onClick={() => clearCollectionSelection()}>
               <CollectionTree
                 items={treeItems}
                 collection={collection}
                 nodeTypes={nodeTypes}
                 selectedIds={selectedRecordIds}
                 selectionAnchor={recordSelectionAnchor}
+                focusId={
+                  recordFocus?.forSelection === selectedRecordIds
+                    ? recordFocus.id
+                    : record?.id ?? ""
+                }
                 onSelectionChange={changeCollectionSelection}
                 expanded={pageExpanded}
-                onToggle={(id) => toggleSet(setPageExpanded, id)}
+                onExpansionChange={(ids, expand) =>
+                  setPageExpanded((current) => {
+                    const next = new Set(current);
+                    for (const id of ids) {
+                      if (expand) next.add(id);
+                      else next.delete(id);
+                    }
+                    return next;
+                  })
+                }
+                onDeleteSelection={
+                  selectedRecordIds.size && !saving ? requestDeleteSelectedRecords : null
+                }
                 onMove={moveCollectionByDrag}
                 dragEnabled={!dirty && !saving}
                 search={search}
@@ -2678,7 +2773,7 @@ export default function App({ PreviewComponent = null }) {
               <button
                 type="button"
                 title="Duplicate selected content"
-                disabled={!selectedContentIds.size || saving || (isSingleton && selectedContentIds.has(record?.id))}
+                disabled={!canDeleteContentSelection}
                 hidden={isSingleton && selectedContentIds.has(record?.id)}
                 onClick={duplicateSelectedContent}
               >
@@ -2733,10 +2828,14 @@ export default function App({ PreviewComponent = null }) {
                   selectedIds={selectedContentIds}
                   selectedSlot={selectedContentSlot}
                   selectionAnchor={contentSelectionAnchor}
+                  focusId={contentFocusId}
                   onSelectionChange={changeContentStructureSelection}
                   onSlotSelectionChange={changeContentSlotSelection}
                   expanded={contentExpanded}
-                  onToggle={toggleContentExpanded}
+                  onExpansionChange={changeContentExpansion}
+                  onDeleteSelection={
+                    canDeleteContentSelection ? deleteTreeSelection : null
+                  }
                   onMove={moveContentByDrag}
                   dragEnabled={!saving}
                 />
@@ -2756,7 +2855,7 @@ export default function App({ PreviewComponent = null }) {
           />
         )}
 
-        {!isTableView && renderPreviewPane(clearCollectionSelection)}
+        {!isTableView && renderPreviewPane(() => clearCollectionSelection())}
 
         <ResizeHandle
           axis="x"

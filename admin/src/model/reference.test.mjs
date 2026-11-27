@@ -20,7 +20,8 @@ import {
   referenceValuesAfterAdd,
   referenceValuesAfterToggle,
   storeReferencedRecordDraft,
-  validateReferencedRecordDraft
+  validateReferencedRecordDraft,
+  referenceAnnotationTarget
 } from "./reference.js";
 
 const collection = {
@@ -840,4 +841,45 @@ test("ordered image reference previews and annotation choices use the first entr
  first.primary=true;
  assert.deepEqual(referenceImageSource(item,{image:"images"},collection),first);
  assert.deepEqual(referenceSelectionOptions(item,definition,collection).map(option=>option.value),["region000000001"]);
+});
+
+test("finds the single image field behind region and point selections", () => {
+  const nodeTypes = {
+    media_image: { fields: { file: { label: "Image file", widget: "image" }, alt: { widget: "string" } } },
+    gallery: { fields: { files: { widget: "image", multiple: true } } }
+  };
+  const definitions = [
+    { name: "crop", kind: "image_region", options: { field: "file", path: "regions" } },
+    { name: "focus", kind: "image_point", options: { field: "file", path: "points" } }
+  ];
+
+  assert.deepEqual(
+    referenceAnnotationTarget({ id: "a", type: "media_image" }, definitions, nodeTypes),
+    { fieldName: "file", field: { label: "Image file", widget: "image", name: "file" } }
+  );
+  assert.equal(referenceAnnotationTarget({ id: "a", type: "media_image" }, [], nodeTypes), null);
+  assert.equal(
+    referenceAnnotationTarget(
+      { id: "a", type: "media_image" },
+      [{ name: "alt", kind: "image_point", options: { field: "alt" } }],
+      nodeTypes
+    ),
+    null
+  );
+  assert.equal(
+    referenceAnnotationTarget(
+      { id: "g", type: "gallery" },
+      [{ name: "crop", kind: "image_region", options: { field: "files" } }],
+      nodeTypes
+    ),
+    null
+  );
+  assert.equal(
+    referenceAnnotationTarget(
+      { id: "a", type: "media_image" },
+      [...definitions, { name: "other", kind: "image_point", options: { field: "alt" } }],
+      nodeTypes
+    ),
+    null
+  );
 });

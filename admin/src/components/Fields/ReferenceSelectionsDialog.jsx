@@ -1,7 +1,8 @@
-import { CircleAlert, Crosshair, Scan, X } from "lucide-react";
+import { CircleAlert, Crosshair, Maximize2, Scan, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAdapter } from "../../adapters/AdapterContext.jsx";
+import { Spinner } from "../Common/Common.jsx";
 import { cx } from "../../model/editor.js";
 import {
   imageAssetKey,
@@ -90,12 +91,16 @@ function ReferenceSelectionsDialog({
   definitions,
   item,
   value,
+  annotationBusy = false,
+  annotationError = "",
+  onEditAnnotations = null,
   onPreviewChange,
   onCancel,
   onApply
 }) {
   const adapter = useAdapter();
   const titleId = useId();
+  const backdropRef = useRef(null);
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
   const onCancelRef = useRef(onCancel);
@@ -188,6 +193,9 @@ function ReferenceSelectionsDialog({
     const previousFocus = document.activeElement;
     closeButtonRef.current?.focus();
     function handleKeyDown(event) {
+      // The Regions & points editor can open on top; leave its keys alone.
+      const backdrops = document.querySelectorAll(".dialog-backdrop");
+      if (backdrops[backdrops.length - 1] !== backdropRef.current) return;
       if (event.key === "Escape") {
         event.preventDefault();
         onCancelRef.current();
@@ -296,6 +304,7 @@ function ReferenceSelectionsDialog({
 
   const content = (
     <div
+      ref={backdropRef}
       className="dialog-backdrop reference-selections-dialog-backdrop"
       role="presentation"
     >
@@ -520,6 +529,26 @@ function ReferenceSelectionsDialog({
                 </label>
               );
             })}
+            {onEditAnnotations && (
+              <div className="reference-selections-dialog__edit">
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  aria-disabled={annotationBusy || undefined}
+                  onClick={onEditAnnotations}
+                >
+                  {annotationBusy ? <Spinner small /> : <Maximize2 size={14} />}
+                  Regions &amp; points
+                </button>
+                <small>
+                  Edit the regions and points stored on the image. Changes are
+                  saved to the image when you close the editor.
+                </small>
+                {annotationError && (
+                  <small className="field-error" role="alert">{annotationError}</small>
+                )}
+              </div>
+            )}
           </div>
         </div>
         <div className="dialog__footer">

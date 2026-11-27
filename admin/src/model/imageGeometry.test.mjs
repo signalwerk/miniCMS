@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   boundedImageRegion,
+  imageRegionWithRatio,
+  normalizeImageRegionRatio,
+  parseImageRegionRatio,
   imageCropViewport,
   imagePointInRegionCoordinates,
   imagePointOutsideRegion,
@@ -189,4 +192,83 @@ test("projects resize movement onto the rotated region axes", () => {
     height: 10,
     rotation: 90
   });
+});
+
+test("parses and normalizes region lock ratios", () => {
+  assert.equal(parseImageRegionRatio("16:9"), 16 / 9);
+  assert.equal(parseImageRegionRatio(" 5 / 2 "), 2.5);
+  assert.equal(parseImageRegionRatio("1.5"), 1.5);
+  assert.equal(parseImageRegionRatio(2), 2);
+  for (const invalid of ["", "free", "0:1", "4:0", "-1", null, undefined, {}]) {
+    assert.equal(parseImageRegionRatio(invalid), null, String(invalid));
+  }
+  assert.equal(normalizeImageRegionRatio("21 x 9"), "21:9");
+  assert.equal(normalizeImageRegionRatio("1.50"), "1.5");
+  assert.equal(normalizeImageRegionRatio("nope"), "");
+});
+
+test("reshapes a region to a ratio around its centre", () => {
+  const imageSize = { width: 1000, height: 1000 };
+  assert.deepEqual(
+    imageRegionWithRatio({ x: 100, y: 100, width: 400, height: 400 }, 2, imageSize),
+    { x: 100, y: 200, width: 400, height: 200, rotation: 0 }
+  );
+  assert.deepEqual(
+    imageRegionWithRatio({ x: 100, y: 100, width: 400, height: 400 }, 2, imageSize, "height"),
+    { x: 0, y: 100, width: 800, height: 400, rotation: 0 }
+  );
+  // Too large for the image: both sides shrink alike.
+  const fitted = imageRegionWithRatio({ x: 0, y: 0, width: 1000, height: 100 }, 0.5, imageSize);
+  assert.equal(fitted.width / fitted.height, 0.5);
+  assert.ok(fitted.height <= 1000);
+});
+
+test("keeps a locked ratio while resizing from corners and edges", () => {
+  const imageSize = { width: 1000, height: 1000 };
+  const region = { x: 100, y: 100, width: 200, height: 100 };
+
+  const corner = resizedImageRegion(region, "se", 100, 10, imageSize, 8, 2);
+  assert.deepEqual(corner, { x: 100, y: 100, width: 300, height: 150, rotation: 0 });
+
+  // The opposite (bottom-right) corner stays put.
+  const fromTopLeft = resizedImageRegion(
+    { x: 500, y: 500, width: 200, height: 100 },
+    "nw",
+    -10,
+    -100,
+    imageSize,
+    8,
+    2
+  );
+  assert.deepEqual(fromTopLeft, { x: 300, y: 400, width: 400, height: 200, rotation: 0 });
+
+  const edge = resizedImageRegion(region, "e", 100, 0, imageSize, 8, 2);
+  assert.deepEqual(edge, { x: 100, y: 75, width: 300, height: 150, rotation: 0 });
+
+  const top = resizedImageRegion(region, "n", 0, -50, imageSize, 8, 2);
+  assert.deepEqual(top, { x: 50, y: 50, width: 300, height: 150, rotation: 0 });
+});
+
+test("a locked ratio holds past every image edge, anchored at the fixed side", () => {
+  const imageSize = { width: 1440, height: 1920 };
+  const region = { x: 400, y: 800, width: 640, height: 360 };
+  const ratio = 16 / 9;
+  const cases = [
+    ["se", 2000, 0], ["se", 0, 2000], ["e", 2000, 0], ["s", 0, 3000],
+    ["nw", -2000, -100], ["w", -2000, 0], ["n", 0, -3000], ["ne", 2000, -2000]
+  ];
+  for (const [handle, deltaX, deltaY] of cases) {
+    const result = resizedImageRegion(region, handle, deltaX, deltaY, imageSize, 8, ratio);
+    assert.ok(Math.abs(result.width / result.height - ratio) < 0.005, `${handle} ratio`);
+    assert.ok(result.x >= 0 && result.y >= 0, `${handle} inside`);
+    assert.ok(result.x + result.width <= 1440 && result.y + result.height <= 1920, `${handle} inside`);
+    if (handle.includes("e")) assert.equal(result.x, 400, `${handle} keeps left`);
+    if (handle.includes("w")) assert.equal(result.x + result.width, 1040, `${handle} keeps right`);
+    if (handle.includes("s")) assert.equal(result.y, 800, `${handle} keeps top`);
+    if (handle.includes("n")) assert.equal(result.y + result.height, 1160, `${handle} keeps bottom`);
+  }
+
+  // Rotated regions stay inside the image and keep the ratio too.
+  const rotated = resizedImageRegion({ ...region, rotation: 30 }, "se", 3000, 3000, imageSize, 8, ratio);
+  assert.ok(Math.abs(rotated.width / rotated.height - ratio) < 0.005);
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { focusPropsForNode } from "./preview.js";
+import { focusPropsForNode, previewRevealBlock } from "./preview.js";
 
 test("focus returns all authoring props and reports its boundary", () => {
   const selected = [];
@@ -69,4 +69,12 @@ test("focus outlines every node of a multi-selection", () => {
   assert.equal(focusPropsForNode("copy", options)["data-minicms-selected"], "true");
   assert.equal(focusPropsForNode("copy", options)["aria-pressed"], true);
   assert.equal(focusPropsForNode("footer", options)["data-minicms-selected"], undefined);
+});
+
+test("reveal aligns tall nodes and the root to the top, centres the rest", () => {
+  assert.equal(previewRevealBlock({ elementHeight: 300, viewportHeight: 800 }), "center");
+  assert.equal(previewRevealBlock({ elementHeight: 800, viewportHeight: 800 }), "center");
+  assert.equal(previewRevealBlock({ elementHeight: 1200, viewportHeight: 800 }), "start");
+  assert.equal(previewRevealBlock({ isRoot: true, elementHeight: 100, viewportHeight: 800 }), "start");
+  assert.equal(previewRevealBlock({ elementHeight: 1200, viewportHeight: 0 }), "center");
 });

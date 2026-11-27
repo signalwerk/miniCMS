@@ -41,4 +41,12 @@ function focusPropsForNode(
   };
 }
 
-export { focusPropsForNode };
+// Where a revealed node lands: the record root and any node taller than the
+// preview viewport align their top with the viewport top (so their start is
+// visible); everything else is centred.
+function previewRevealBlock({ isRoot = false, elementHeight = 0, viewportHeight = 0 } = {}) {
+  if (isRoot) return "start";
+  return viewportHeight > 0 && elementHeight > viewportHeight ? "start" : "center";
+}
+
+export { focusPropsForNode, previewRevealBlock };

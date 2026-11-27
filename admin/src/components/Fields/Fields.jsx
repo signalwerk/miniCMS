@@ -47,6 +47,7 @@ import {
   hasReferenceValue,
   normalizeReferenceValue,
   normalizeReferenceValues,
+  referenceAnnotationTarget,
   referenceFieldMediaFolder,
   referenceImageSource,
   referenceItemLabel,
@@ -405,6 +406,12 @@ function ReferenceField({
   const [creationDraft, setCreationDraft] = useState(null);
   const [creationDate, setCreationDate] = useState(() => new Date());
   const [selectionsOpen, setSelectionsOpen] = useState(false);
+  // In-place Regions & points editing of the referenced image record.
+  const annotationEditorId = useId();
+  const [annotationEditor, setAnnotationEditor] = useState(null);
+  const annotationValueRef = useRef(null);
+  const [annotationBusy, setAnnotationBusy] = useState(false);
+  const [annotationError, setAnnotationError] = useState("");
   const allowedItems = referenceItemsForField(items, field);
   const optionForItem = (item) =>
     referencePickerOption(item, field, targetCollection);
@@ -420,6 +427,10 @@ function ReferenceField({
     option: pickerOptions.find((option) => option.value === ref)
   }));
   const selected = selectedOption?.item;
+  const annotationTarget =
+    !multiple && selected
+      ? referenceAnnotationTarget(selected, selectionDefinitions, nodeTypes)
+      : null;
   const creation = referenceRecordCreationConfig(targetCollection, nodeTypes, {
     allowedTypes: field.allowed_types
   });
@@ -629,6 +640,53 @@ function ReferenceField({
     }
   }
 
+  async function openAnnotationEditor() {
+    if (!annotationTarget || annotationBusy) return;
+    setAnnotationBusy(true);
+    setAnnotationError("");
+    try {
+      const record = await api.record(targetCollection.name, selected.id);
+      const original = record?.properties?.[annotationTarget.fieldName] ?? "";
+      annotationValueRef.current = original;
+      setAnnotationEditor({ record, original, target: annotationTarget });
+    } catch (loadError) {
+      setAnnotationError(loadError?.message || "The image could not be loaded.");
+    } finally {
+      setAnnotationBusy(false);
+    }
+  }
+
+  // The image belongs to another record, so closing the editor saves that
+  // record right away; only the regions and points of its image field change.
+  async function closeAnnotationEditor() {
+    const editor = annotationEditor;
+    const nextValue = annotationValueRef.current;
+    setAnnotationEditor(null);
+    if (!editor || JSON.stringify(nextValue) === JSON.stringify(editor.original)) {
+      return;
+    }
+    setAnnotationBusy(true);
+    setAnnotationError("");
+    try {
+      const result = await api.save(targetCollection.name, {
+        ...editor.record,
+        properties: {
+          ...editor.record.properties,
+          [editor.target.fieldName]: nextValue
+        }
+      });
+      setItems((current) =>
+        current.map((item) => (item.id === result.item.id ? result.item : item))
+      );
+    } catch (saveError) {
+      setAnnotationError(
+        saveError?.message || "The image regions and points could not be saved."
+      );
+    } finally {
+      setAnnotationBusy(false);
+    }
+  }
+
   function selectDialogTab(tab) {
     if (tab === "create") showCreateTab();
     else if (!creating) setActiveTab("select");
@@ -768,6 +826,22 @@ function ReferenceField({
       {!open && listError && (
         <small className="field-error">{listError}</small>
       )}
+      {annotationError && !selectionsOpen && (
+        <small className="field-error" role="alert">{annotationError}</small>
+      )}
+      {annotationEditor && (
+        <AnnotatedImageField
+          id={annotationEditorId}
+          field={annotationEditor.target.field}
+          value={annotationEditor.original}
+          collectionName={targetCollection.name}
+          editorOnly
+          onChange={(nextValue) => {
+            annotationValueRef.current = nextValue;
+          }}
+          onEditorClose={() => void closeAnnotationEditor()}
+        />
+      )}
       {selectionsOpen && selected && (
         <ReferenceSelectionsDialog
           collection={targetCollection}
@@ -775,6 +849,9 @@ function ReferenceField({
           definitions={selectionDefinitions}
           item={selected}
           value={value}
+          annotationBusy={annotationBusy}
+          annotationError={annotationError}
+          onEditAnnotations={annotationTarget ? openAnnotationEditor : null}
           onPreviewChange={(selections) =>
             onPreviewChange?.(
               compactReferenceValue({ ref: reference.ref, selections })

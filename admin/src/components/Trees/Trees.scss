@@ -292,6 +292,19 @@
   text-transform: uppercase;
 }
 
+// A hovered row without a drop position explains itself in the preview.
+.tree-drag-preview--blocked {
+  border-color: var(--danger);
+}
+
+.tree-drag-preview em {
+  @extend %type-consulting;
+  margin-top: 3px;
+  color: var(--danger);
+  font-style: normal;
+  white-space: normal;
+}
+
 .tree-drag-preview strong {
   @extend %type-normal-bold;
   overflow: hidden;
@@ -304,6 +317,18 @@
   color: #fff;
   background: #3e4236;
   box-shadow: inset 2px 0 var(--lime);
+}
+
+// Keyboard/pointer focus in a tree may sit on an unselected row,
+// so it gets its own ring while the tree has focus.
+.tree .tree-row:focus-visible {
+  outline: 0;
+}
+
+.tree:focus-within .tree-row--focused,
+.tree:focus-within .tree-row--focused:focus-visible {
+  outline: 1px solid var(--lime);
+  outline-offset: -1px;
 }
 
 .tree-row__inside-drop-target {

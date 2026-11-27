@@ -676,6 +676,28 @@ function referenceSelectionDefinitions(field, collection) {
   );
 }
 
+// The single image field behind a reference's region/point selections, so the
+// referencing record can open that image's annotation editor in place.
+// Returns null when the selections do not read regions or points from one
+// single-image field of the referenced item's type.
+function referenceAnnotationTarget(item, definitions, nodeTypes) {
+  const fieldNames = new Set(
+    (definitions ?? []).flatMap((definition) =>
+      (definition?.kind === "image_region" || definition?.kind === "image_point") &&
+      typeof definition.options?.field === "string"
+        ? [definition.options.field]
+        : []
+    )
+  );
+  if (fieldNames.size !== 1) return null;
+  const [fieldName] = fieldNames;
+  const field = nodeTypes?.[item?.type]?.fields?.[fieldName];
+  if (!isMapping(field) || field.widget !== "image" || field.multiple === true) {
+    return null;
+  }
+  return { fieldName, field: { ...field, name: fieldName } };
+}
+
 function nestedValue(value, path) {
   if (!path) return value;
   return String(path)
@@ -725,6 +747,7 @@ export {
   normalizedReferenceLabel,
   referenceCreationConfig,
   referenceRecordCreationConfig,
+  referenceAnnotationTarget,
   referenceFieldMediaFolder,
   referenceImageSource,
   referenceItemLabel,
