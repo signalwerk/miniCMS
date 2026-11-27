@@ -173,8 +173,7 @@ async function defaultConnectorFactory({
         (key === "development" && suppliedApiUrl !== undefined
           ? suppliedApiUrl
           : connector.api_url) ?? "",
-      authUrl: connector.auth_url ?? "",
-      authentication: connector.authentication ?? "github"
+      authUrl: connector.auth_url ?? ""
     });
   }
   if (connector.name === "github") {
@@ -704,13 +703,13 @@ async function createConnectorAdapter({
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    async login(credentials) {
+    async login() {
       const pending = adapterEntries.find(([, adapter]) => {
         const session = adapter.session();
         return session.authenticationRequired && !session.authenticated;
       });
       if (pending) {
-        await pending[1].login(credentials);
+        await pending[1].login();
       }
       return aggregateSession(adapterEntries);
     },

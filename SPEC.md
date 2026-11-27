@@ -110,13 +110,7 @@ delete the remote schema or its records.
 `name: api` uses `api_url`, or the page origin when it is omitted on a reserved
 connector. Named API connectors require HTTPS. Production API connectors also
 define an exact HTTPS `auth_url`; only the loopback `development` connector may
-omit it. A password API instead sets `authentication: password` and omits
-`auth_url`. Its service reports `provider: password` from `/api/auth/session`;
-the authentication gate submits username/password to `/api/auth/login` and
-stores only the returned opaque service bearer in sessionStorage. Credentials
-are cleared from form state after each attempt. Password APIs use the same
-content and media routes as other API connectors and require no OAuth worker.
-When a GitHub-authenticated service reports that authentication is required, miniCMS uses
+omit it. When the service reports that authentication is required, miniCMS uses
 the established string popup protocol at `<auth_url>/auth`, keeps the returned
 GitHub token only in memory long enough to send one JSON `{token}` request to
 `<api_url>/api/auth/github`, and immediately discards it. Only the opaque bearer

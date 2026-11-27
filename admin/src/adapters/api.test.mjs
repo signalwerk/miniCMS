@@ -95,69 +95,6 @@ function browserFixture(origin = "https://admin.example.com") {
   };
 }
 
-test("password API login keeps credentials out of storage and preserves its provider after expiry", async () => {
-  const browser = browserFixture();
-  let authenticated = false;
-  let expired = false;
-  const token = "a".repeat(64);
-  const calls = [];
-  const adapter = await createApiAdapter({
-    apiUrl: "https://content.example.com",
-    authentication: "password",
-    windowObject: browser.windowObject,
-    fetchImpl: async (url, options = {}) => {
-      calls.push({ url, options });
-      const path = new URL(url).pathname;
-      if (path === "/api/auth/session") {
-        if (expired) return json({ message: "Expired" }, 401);
-        return json({ authenticated, authenticationRequired: true, provider: "password", ...(authenticated ? { login: "editor" } : {}) });
-      }
-      if (path === "/api/auth/login") {
-        assert.equal(new Headers(options.headers).get("authorization"), null);
-        const body = JSON.parse(options.body);
-        assert.deepEqual(body, { username: "editor", password: "private-password" });
-        authenticated = true;
-        return json({ token });
-      }
-      if (path === "/api/config") {
-        assert.equal(new Headers(options.headers).get("authorization"), `Bearer ${token}`);
-        return expired ? json({ message: "Expired" }, 401) : json({ site: {} });
-      }
-      throw new Error(`Unexpected request ${path}`);
-    }
-  });
-  assert.equal(adapter.session().provider, "password");
-  await assert.rejects(adapter.login(), /username and password/);
-  const session = await adapter.login({ username: "editor", password: "private-password" });
-  assert.equal(session.login, "editor");
-  assert.equal(browser.storage.values.get("minicms:api:https://content.example.com:session"), token);
-  assert.equal(JSON.stringify(browser.storage.writes).includes("private-password"), false);
-  assert.equal(browser.popups.length, 0);
-  await adapter.config();
-  expired = true;
-  await assert.rejects(adapter.config(), /Expired/);
-  assert.equal(adapter.session().provider, "password");
-  assert.equal(adapter.session().authenticated, false);
-  assert.equal(browser.storage.values.size, 0);
-  assert.equal(calls.some(({ url }) => url.includes("github")), false);
-});
-
-test("password login failures neither store a token nor open OAuth", async () => {
-  const browser = browserFixture();
-  const adapter = await createApiAdapter({
-    authentication: "password",
-    windowObject: browser.windowObject,
-    fetchImpl: async (url) => new URL(url).pathname === "/api/auth/session"
-      ? json({ authenticated: false, authenticationRequired: true, provider: "password" })
-      : json({ message: "The username or password is incorrect." }, 401)
-  });
-  await assert.rejects(adapter.login({ username: "editor", password: "incorrect" }), /incorrect/);
-  assert.equal(adapter.session().provider, "password");
-  assert.equal(adapter.session().authenticated, false);
-  assert.equal(browser.storage.values.size, 0);
-  assert.equal(browser.popups.length, 0);
-});
-
 test("validates and normalizes miniCMS API origins", () => {
   const localBrowser = browserFixture("http://127.0.0.1:4321");
   assert.equal(

@@ -20,7 +20,7 @@ function AdapterProvider({ adapter, children }) {
     () => ({
       adapter,
       session,
-      login: (credentials) => adapter.login(credentials),
+      login: () => adapter.login(),
       logout: () => adapter.logout()
     }),
     [adapter, session]
