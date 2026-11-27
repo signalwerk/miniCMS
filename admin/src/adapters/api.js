@@ -108,6 +108,7 @@ function parseResponseBody(response) {
 async function createApiAdapter({
   apiUrl = "",
   authUrl = "",
+  authentication = "github",
   fetchImpl = fetch,
   windowObject,
   storage: suppliedStorage
@@ -127,7 +128,7 @@ async function createApiAdapter({
   let currentSession = normalizeSession({
     authenticated: false,
     authenticationRequired: true,
-    provider: "github",
+    provider: authentication,
     label: "Sign in"
   });
 
@@ -149,7 +150,7 @@ async function createApiAdapter({
     return emitSession({
       authenticated: false,
       authenticationRequired: true,
-      provider: "github",
+      provider: currentSession.provider,
       label: "Sign in"
     });
   }
@@ -206,7 +207,36 @@ async function createApiAdapter({
     return body;
   }
 
-  async function beginLogin() {
+  async function beginPasswordLogin(credentials) {
+    if (typeof credentials?.username !== "string" || !credentials.username ||
+        typeof credentials?.password !== "string" || !credentials.password) {
+      throw new Error("Enter your username and password to sign in.");
+    }
+    const response = await fetchImpl(new URL("/api/auth/login", `${apiOrigin}/`).toString(), {
+      method: "POST",
+      headers: new Headers({ "content-type": "application/json" }),
+      body: JSON.stringify({ username: credentials.username, password: credentials.password })
+    });
+    const body = await parseResponseBody(response);
+    if (!response.ok) {
+      const error = new Error(body?.message || "Sign-in failed.");
+      error.status = response.status;
+      throw error;
+    }
+    if (typeof body?.token !== "string" || !body.token) throw new Error("The miniCMS API returned no session token.");
+    storeBearer(body.token);
+    try {
+      const session = await refreshSession();
+      if (!session.authenticated) throw new Error("The miniCMS API did not establish a session.");
+      return session;
+    } catch (error) {
+      rejectSession();
+      throw error;
+    }
+  }
+
+  async function beginLogin(credentials) {
+    if (currentSession.provider === "password") return beginPasswordLogin(credentials);
     if (!authOrigin) {
       throw new Error(
         "This miniCMS API connector requires an HTTPS auth_url to sign in."
@@ -242,12 +272,12 @@ async function createApiAdapter({
     }
   }
 
-  function login() {
+  function login(credentials) {
     if (currentSession.authenticated || !currentSession.authenticationRequired) {
       return Promise.resolve(currentSession);
     }
     if (!loginPromise) {
-      loginPromise = beginLogin().finally(() => {
+      loginPromise = beginLogin(credentials).finally(() => {
         loginPromise = null;
       });
     }

@@ -1321,7 +1321,17 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
               })}
             />
           </FormField>
-          <FormField
+          <FormField label="Sign-in method">
+            <SelectInput value={connector.authentication || "github"}
+              onChange={(value) => updateConnector((next) => {
+                if (value === "password") { next.authentication = "password"; delete next.auth_url; }
+                else { delete next.authentication; }
+              })}>
+              <option value="github">GitHub</option>
+              <option value="password">Username and password</option>
+            </SelectInput>
+          </FormField>
+          {connector.authentication !== "password" && <FormField
             label="Authentication URL"
             optional={connectorKey === "development"}
           >
@@ -1332,7 +1342,7 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
                 setOptional(next, "auth_url", value);
               })}
             />
-          </FormField>
+          </FormField>}
         </>
       ) : (
         <>

@@ -294,6 +294,20 @@ test("rejects overlapping collection and media storage folders", () => {
   assert.throws(() => validateConfig(root), /must be below content/);
 });
 
+test("password API connectors use server login without an OAuth URL", () => {
+  const config = fixtureConfig();
+  config.connectors.default = { name: "api", authentication: "password" };
+  config.connectors.local = { name: "api", authentication: "password", api_url: "https://content.example.com" };
+  const valid = validateSourceConfig(config);
+  assert.equal(valid.connectors.default.authentication, "password");
+  assert.equal(valid.connectors.local.auth_url, undefined);
+  const invalid = structuredClone(config);
+  invalid.connectors.default.auth_url = "https://auth.example.com";
+  assert.throws(() => validateSourceConfig(invalid), /must not define auth_url/);
+  invalid.connectors.default = { name: "api", authentication: "unknown" };
+  assert.throws(() => validateSourceConfig(invalid), /authentication must be/);
+});
+
 test("accepts secure API connectors and rejects the removed backend contract", () => {
   const apiConfig = fixtureConfig();
   apiConfig.connectors.default = {

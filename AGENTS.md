@@ -15,7 +15,8 @@ Preserve useful guidance and remove stale information.
   `model/` contains shared content/layout/view helpers.
 - `admin/src/adapters/`: browser persistence boundary. `api.js` consumes the
   independent miniCMS API and discovers whether its session needs GitHub
-  authentication through the configured central auth worker; `github.js` reads
+  authentication through the configured central auth worker or the PHP service's
+  local password provider; `github.js` reads
   and atomically commits repository files directly. `connectors.js` exposes
   them as one composite adapter, routes
   collection operations through hydrated local aliases, translates remote
@@ -223,7 +224,15 @@ changing shared core modules it has imported.
 - Named API connectors require a credential-free HTTPS `api_url`. The reserved
   default and development connectors may omit it for same-origin/runtime
   selection; development alone may configure a loopback HTTP origin. Every API
-  connector outside loopback development requires an exact HTTPS `auth_url`.
+  connector outside loopback development requires an exact HTTPS `auth_url`,
+  unless it explicitly sets `authentication: password`. Password API connectors
+  must omit `auth_url`; the authentication gate collects username/password and
+  passes them through AdapterContext and the composite to `POST /api/auth/login`.
+  The leaf discovers `provider: password` at `/api/auth/session`, keeps that
+  provider after expiry/logout, and stores only the returned opaque bearer in
+  session storage. Passwords stay in the request and temporary form state and
+  are cleared after every attempt. PHP admin hosts must build the updated local
+  bundle; old published GitHub-only bundles cannot authenticate passwords.
   When its session requires authentication, the adapter uses the central
   worker's established string popup protocol, posts the ephemeral GitHub token
   exactly once as `{token}` to `/api/auth/github` without generic bearer

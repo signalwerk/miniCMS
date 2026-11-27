@@ -625,6 +625,12 @@ function validateConnector(connector, connectorName, status) {
     );
   }
   if (connector.name === "api") {
+    if (connector.authentication !== undefined && !["github", "password"].includes(connector.authentication)) {
+      throw contentError(status, `API connector "${connectorName}" authentication must be github or password.`);
+    }
+    if (connector.authentication === "password" && connector.auth_url !== undefined) {
+      throw contentError(status, `Password API connector "${connectorName}" must not define auth_url.`);
+    }
     const reserved = ["default", "development"].includes(connectorName);
     if (connector.api_url === undefined && !reserved) {
       throw contentError(
@@ -649,7 +655,7 @@ function validateConnector(connector, connectorName, status) {
         connector.api_url === "" ||
         loopbackHostname(new URL(connector.api_url).hostname));
     if (connector.auth_url === undefined) {
-      if (!developmentLoopback) {
+      if (!developmentLoopback && connector.authentication !== "password") {
         throw contentError(
           status,
           `API connector "${connectorName}" must define an HTTPS auth_url.`
