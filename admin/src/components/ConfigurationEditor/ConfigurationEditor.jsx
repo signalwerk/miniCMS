@@ -3558,6 +3558,16 @@ function TypeEditor({
               })}
             />
           </FormField>
+          <FormField label="Allow new">
+            <Switch
+              label="Allow new"
+              checked={type.disabled !== true}
+              onChange={(value) => updateType((nextType) => {
+                if (value) delete nextType.disabled;
+                else nextType.disabled = true;
+              })}
+            />
+          </FormField>
         </div>
       </section>
 
@@ -4600,6 +4610,18 @@ function CollectionEditor({
               })}
             />
           </FormField>
+          {collection.singleton !== true && (
+            <FormField label="Allow new">
+              <Switch
+                label="Allow new"
+                checked={collection.disabled !== true}
+                onChange={(value) => updateCollection((nextCollection) => {
+                  if (value) delete nextCollection.disabled;
+                  else nextCollection.disabled = true;
+                })}
+              />
+            </FormField>
+          )}
           <FormField label="Editor view">
             <SelectInput
               value={listType}

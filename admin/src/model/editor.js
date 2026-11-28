@@ -21,6 +21,7 @@ import {
   renderSlugWidgetTemplate,
   sanitizeFilenameStem
 } from "../../../core/slug.js";
+import { creatableTypeNames, isCreationDisabled } from "./creation.js";
 import { refreshImageAnnotationIds } from "./image.js";
 import {
   defaultFieldValue,
@@ -952,10 +953,16 @@ function buildHierarchy(items) {
   return children;
 }
 
-function collectionInsertionModes(collection, items, record) {
+function collectionInsertionModes(collection, items, record, nodeTypes = {}) {
   const selectedItem = items.find((item) => item.id === record?.id);
-  const rootTypes = collection.allowed_types ?? [collection.node_type];
-  const childTypes = collection.hierarchy?.allowed_child_types ?? rootTypes;
+  // A disabled collection offers nothing; disabled types are left out.
+  const offered = (types) =>
+    isCreationDisabled(collection) ? [] : creatableTypeNames(types, nodeTypes);
+  const rootTypes = offered(collection.allowed_types ?? [collection.node_type]);
+  const childTypes = offered(
+    collection.hierarchy?.allowed_child_types ??
+      collection.allowed_types ?? [collection.node_type]
+  );
   const siblingParent = selectedItem?.parent ?? null;
   const siblingOrder = selectedItem?.order ?? 0;
   const siblings = selectedItem
@@ -1040,7 +1047,7 @@ function contentInsertionModes(record, selectedId, nodeTypes, selectedSlot) {
       explicitSlot &&
       (!explicitSlot.slot.max ||
         explicitSlot.children.length < explicitSlot.slot.max)
-        ? (explicitSlot.slot.allowed_types ?? []).map((typeName) => ({
+        ? creatableTypeNames(explicitSlot.slot.allowed_types, nodeTypes).map((typeName) => ({
             key: `inside:${explicitSlot.parentId}:${explicitSlot.slotName}:${typeName}`,
             typeName,
             mode: "inside",
@@ -1075,7 +1082,7 @@ function contentInsertionModes(record, selectedId, nodeTypes, selectedSlot) {
 
   const siblingChoices = (mode, index) =>
     siblingCapacity
-      ? (parentSlot.allowed_types ?? []).map((typeName) => ({
+      ? creatableTypeNames(parentSlot.allowed_types, nodeTypes).map((typeName) => ({
           key: `${mode}:${location.parentId}:${location.slotName}:${typeName}`,
           typeName,
           mode,
@@ -1090,7 +1097,7 @@ function contentInsertionModes(record, selectedId, nodeTypes, selectedSlot) {
     ([slotName, slot]) => {
       const children = selected.slots?.[slotName] ?? [];
       if (slot.max && children.length >= slot.max) return [];
-      return (slot.allowed_types ?? []).map((typeName) => ({
+      return creatableTypeNames(slot.allowed_types, nodeTypes).map((typeName) => ({
         key: `inside:${selected.id}:${slotName}:${typeName}`,
         typeName,
         mode: "inside",

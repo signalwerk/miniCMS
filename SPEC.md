@@ -1186,6 +1186,34 @@ modal. Add uses the same modal. Changes remain local until Apply; Cancel or
 Escape discard them. The modal body scrolls independently of its header and
 footer. Primary selection and ordering remain list actions and preserve IDs.
 
+## Disabling creation
+
+A content type or a concrete collection may set `disabled: true` to stop new
+items from being created in the editor:
+
+```yaml
+node_types:
+  accordion:
+    label: Accordion
+    kind: content
+    disabled: true
+collections:
+  archive:
+    folder: content/archive
+    node_type: article
+    disabled: true
+```
+
+A disabled content type is left out of every insertion choice: the content
+Insert dialog, the collection New dialog, and record creation from reference,
+Markdown reference, and tag fields. A disabled collection offers no New action
+and no creation from fields that target it. Existing records and nodes of a
+disabled type or collection remain fully editable, movable, and deletable.
+Copy/paste and Duplicate of existing items are unaffected. Slot `default`
+templates still instantiate their configured types. The flag is editor-only:
+validation, the API, storage, and rendering ignore it. Settings exposes it as
+**Allow new** on content types and non-singleton collections.
+
 ## Singleton collections and global content
 
 A concrete collection may set `singleton: true` to represent one shared document,

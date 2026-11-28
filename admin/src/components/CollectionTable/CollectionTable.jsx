@@ -801,10 +801,12 @@ function CollectionTable({
               Preview selected
             </button>
           )}
-          <button type="button" className="button table-toolbar__new" onClick={onCreate}>
-            <Plus size={15} />
-            New {collection.label_singular}
-          </button>
+          {onCreate && (
+            <button type="button" className="button table-toolbar__new" onClick={onCreate}>
+              <Plus size={15} />
+              New {collection.label_singular}
+            </button>
+          )}
         </div>
         <AdvancedFilter
           fields={filterFields}

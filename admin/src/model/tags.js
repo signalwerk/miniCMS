@@ -2,6 +2,7 @@ import {
   ID_PATTERN,
   isGeneratedIdWidget
 } from "../../../core/id.js";
+import { canCreateRecord } from "./creation.js";
 import { instantiateNode } from "./nodeFactory.js";
 import { referenceItemValue } from "./reference.js";
 
@@ -77,6 +78,9 @@ function createTagRecord({
 
   const typeName = collection?.node_type;
   const type = nodeTypes?.[typeName];
+  if (type && !canCreateRecord(collection, nodeTypes, typeName)) {
+    throw new Error("Creating new tags is disabled for this collection.");
+  }
   const valueField = collection?.views?.reference?.value ?? "id";
   const titleField = collection?.views?.reference?.title;
   if (

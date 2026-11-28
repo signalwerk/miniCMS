@@ -258,8 +258,12 @@ export default function App({ PreviewComponent = null }) {
   );
   const selectedNodeHasHidden = Boolean(typeField(selectedNodeType, "hidden"));
   const collectionInsertModes = collection
-    ? collectionInsertionModes(collection, items, record)
+    ? collectionInsertionModes(collection, items, record, nodeTypes)
     : [];
+  // False when the collection or every type it could create is disabled.
+  const collectionCanCreate = collectionInsertModes.some(
+    (mode) => mode.choices.length > 0
+  );
   const contentInsertModes = contentInsertionModes(
     record,
     selectedId,
@@ -2594,7 +2598,9 @@ export default function App({ PreviewComponent = null }) {
                 navigationDisabled={Boolean(settingsOpen || confirmation || insertDialog || tablePreviewVisible)}
                 onSearch={setSearch}
                 onSelect={selectRecord}
-                onCreate={() => setInsertDialog("collection")}
+                onCreate={
+                  collectionCanCreate ? () => setInsertDialog("collection") : undefined
+                }
                 onOpenPreview={
                   collectionHasPreview
                     ? () => setTableSurface("preview")
@@ -2623,7 +2629,12 @@ export default function App({ PreviewComponent = null }) {
             <div className="document-toolbar" aria-label="Document actions">
               <button
                 type="button"
-                title={`New ${collection?.label_singular}`}
+                title={
+                  collectionCanCreate
+                    ? `New ${collection?.label_singular}`
+                    : `New ${collection?.label_singular} is disabled`
+                }
+                disabled={!collectionCanCreate}
                 onClick={() => setInsertDialog("collection")}
               >
                 <Plus size={18} />
@@ -2749,12 +2760,11 @@ export default function App({ PreviewComponent = null }) {
                     ? selectedSlotCanInsert
                       ? `Insert content into ${selectedSlotLabel}`
                       : `${selectedSlotLabel} cannot accept more content`
-                    : "Insert content"
+                    : selectedSlotCanInsert
+                      ? "Insert content"
+                      : "No content can be inserted here"
                 }
-                disabled={
-                  !record ||
-                  Boolean(selectedSlotTarget && !selectedSlotCanInsert)
-                }
+                disabled={!record || !selectedSlotCanInsert}
                 onClick={() => setInsertDialog("content")}
               >
                 <Plus size={18} />
@@ -2896,7 +2906,7 @@ export default function App({ PreviewComponent = null }) {
                 ? "Use the + action to insert content into this slot."
                 : selectedSlotAtMaximum
                   ? "This slot has reached its configured limit."
-                  : "No content types are configured for this slot."}
+                  : "No content types can be added to this slot."}
             </EmptyState>
           ) : multipleTreeSelection ? (
             <MultiSelectionNotice

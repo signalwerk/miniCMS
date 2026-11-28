@@ -1,6 +1,7 @@
 import CreatableSelect from "react-select/creatable";
 import { useEffect, useState } from "react";
 import { useAdapter } from "../../adapters/AdapterContext.jsx";
+import { canCreateRecord } from "../../model/creation.js";
 import {
   createOrReuseTag,
   normalizeTagIds,
@@ -33,6 +34,11 @@ function TagsField({
     typeof document === "undefined" ? undefined : document.body;
   const tagIds = normalizeTagIds(value);
   const options = tagOptions(items, targetCollection);
+  const canCreate = canCreateRecord(
+    targetCollection,
+    nodeTypes,
+    targetCollection?.node_type
+  );
   const optionsByValue = new Map(
     options.map((option) => [option.value, option])
   );
@@ -152,9 +158,16 @@ function TagsField({
         menuPlacement="auto"
         menuPosition="fixed"
         maxMenuHeight={240}
-        placeholder={loading ? "Loading tags…" : "Select or create tags…"}
+        placeholder={
+          loading
+            ? "Loading tags…"
+            : canCreate
+              ? "Select or create tags…"
+              : "Select tags…"
+        }
         formatCreateLabel={(inputValue) => `Create “${inputValue.trim()}”`}
         isValidNewOption={(inputValue) => {
+          if (!canCreate) return false;
           const label = normalizedTagLabel(inputValue);
           return Boolean(label) && !options.some(
             (option) => normalizedTagLabel(option.label) === label

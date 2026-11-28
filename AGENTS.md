@@ -761,7 +761,12 @@ grip, and delete action visible while collapsed.
   creation time. Collection creation offers only content types owned by that
   connector. Existing ownership and remote identity are read-only in the
   ordinary editor; moving data between connectors is not implied by editing
-  schema. Every newly created content type starts with a required `title`
+  schema. `disabled: true` on a content type or collection (Settings: Allow
+  new) only withdraws it from editor creation offers through
+  `model/creation.js`: insertion modes, reference/Markdown/tag creation, and
+  the New buttons. Existing items stay editable; paste, duplicate, slot
+  defaults, the API, validation, and rendering ignore the flag.
+  Every newly created content type starts with a required `title`
   (`string`) field.
   Remote-owned collections and types use the same full forms as local
   definitions, with remote type slots and relations limited to aliases owned by

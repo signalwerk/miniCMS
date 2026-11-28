@@ -8,6 +8,7 @@ import {
   renderSlugTemplate,
   sanitizeFilenameStem
 } from "../../../core/slug.js";
+import { canCreateRecord } from "./creation.js";
 import { hasImageValue, imageAssetValue } from "./image.js";
 import {
   instantiateNode,
@@ -177,7 +178,9 @@ function referenceCreationTarget(
       ? primaryType
       : "";
   const type = nodeTypes?.[typeName];
-  return type ? { typeName, type } : null;
+  return type && canCreateRecord(collection, nodeTypes, typeName)
+    ? { typeName, type }
+    : null;
 }
 
 function referenceCreationConfig(
