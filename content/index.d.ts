@@ -2,7 +2,11 @@ import type {
   ImageAsset,
   ImageProcessingConfig
 } from "../core/image-service.js";
-export { prependImageServiceOperations } from "../core/image-service.js";
+export {
+  buildImageServiceMediaUrl,
+  buildImageServiceUrl,
+  prependImageServiceOperations
+} from "../core/image-service.js";
 export type { ImageOperation } from "../core/image-service.js";
 export {
   INLINE_LINK_PREFIX,
@@ -46,6 +50,7 @@ export interface CmsConnector extends UnknownMapping {
   name: "api" | "github";
   api_url?: string;
   auth_url?: string;
+  authentication?: "password";
 }
 
 export interface ContentNode {
@@ -133,6 +138,7 @@ export interface CmsConfig extends UnknownMapping {
   site?: {
     name?: string;
     locale?: string;
+    publish?: boolean;
     image_processing?: ImageProcessingConfig;
     reference_sets?: Record<string, ReferenceSetConfig>;
     [key: string]: unknown;

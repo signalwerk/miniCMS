@@ -625,6 +625,9 @@ function validateConnector(connector, connectorName, status) {
     );
   }
   if (connector.name === "api") {
+    if (connector.authentication !== undefined && connector.authentication !== "password") {
+      throw contentError(status, `API connector "${connectorName}" has an invalid authentication setting.`);
+    }
     const reserved = ["default", "development"].includes(connectorName);
     if (connector.api_url === undefined && !reserved) {
       throw contentError(
@@ -648,7 +651,11 @@ function validateConnector(connector, connectorName, status) {
       (connector.api_url === undefined ||
         connector.api_url === "" ||
         loopbackHostname(new URL(connector.api_url).hostname));
-    if (connector.auth_url === undefined) {
+    if (connector.authentication === "password") {
+      if (connector.auth_url !== undefined) {
+        throw contentError(status, `Password API connector "${connectorName}" cannot define auth_url.`);
+      }
+    } else if (connector.auth_url === undefined) {
       if (!developmentLoopback) {
         throw contentError(
           status,
@@ -704,6 +711,9 @@ function validateConfigRoot(config, status, { allowHydratedRemote = false } = {}
   };
 
   if (!isMapping(config)) fail("cms.config.yml must contain a mapping.");
+  if (config.site?.publish !== undefined && typeof config.site.publish !== "boolean") {
+    fail("site.publish must be a boolean.");
+  }
   if (Object.hasOwn(config, "backend")) {
     fail("cms.config.yml uses connectors; the singular backend setting is not supported.");
   }

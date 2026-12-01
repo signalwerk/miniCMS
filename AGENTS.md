@@ -93,8 +93,10 @@ Preserve useful guidance and remove stale information.
   API connector gets shared service-media defaults, while default GitHub
   storage retains public static URLs unless the website supplies
   `imageServiceBaseUrl`; then images and file values below a configured field
-  `media_folder` resolve through that service's raw/derivative routes. Supplied resolvers take precedence. Both return the
-  same `{config, collection, item}` or `{config, collection, items}` envelopes.
+  `media_folder` resolve through that service's raw/derivative routes. The same
+  base URL overrides the default API connector's raw-media origin. Supplied
+  resolvers take precedence. Both return the same `{config, collection, item}`
+  or `{config, collection, items}` envelopes.
 - The editor recreates its browser content adapter after collection summaries
   change so reference-target caches cannot outlive an editor-owned write.
   Unsaved source-record drafts remain safe to resolve repeatedly.
@@ -118,6 +120,12 @@ Preserve useful guidance and remove stale information.
 - Consumer websites own `/admin/index.html`, config/media copying, deployment,
   and runtime preview registration. Never resolve or bundle consumer preview
   source while building miniCMS.
+- An API-hosted project can enable `site.publish` and pass `buildSite(snapshot)`
+  to `miniCMS.init()`. The editor builds from the authenticated saved snapshot
+  and submits finished pages with its revision. Sites own their HTML renderer.
+- Password API connectors use the password form and store only the issued
+  bearer. An admin host mounted in a subfolder supplies its same-origin
+  directory as `connectorOptions.default.mountPath` at runtime.
 - `init.sh` bootstraps an empty project directory or an existing Git checkout.
   It extracts the marked HTML host and starter config, installs the editor/API
   submodules, installs dependencies, and starts both local processes. The host
@@ -222,8 +230,8 @@ changing shared core modules it has imported.
   same. Both inspector previews and annotation canvases must honor the setting.
 - Named API connectors require a credential-free HTTPS `api_url`. The reserved
   default and development connectors may omit it for same-origin/runtime
-  selection; development alone may configure a loopback HTTP origin. Every API
-  connector outside loopback development requires an exact HTTPS `auth_url`.
+  selection. Development alone may configure a loopback HTTP origin. A
+  GitHub-authenticated API outside loopback requires an exact HTTPS `auth_url`.
   When its session requires authentication, the adapter uses the central
   worker's established string popup protocol, posts the ephemeral GitHub token
   exactly once as `{token}` to `/api/auth/github` without generic bearer

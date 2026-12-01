@@ -1605,6 +1605,8 @@ test("publishes one project-facing content entry", async () => {
   assert.deepEqual(Object.keys(content), [
     "INLINE_LINK_PREFIX",
     "INLINE_REFERENCE_PREFIX",
+    "buildImageServiceMediaUrl",
+    "buildImageServiceUrl",
     "buildInlineLinkUrl",
     "buildInlineReferenceUrl",
     "createContentAdapter",

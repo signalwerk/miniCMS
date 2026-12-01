@@ -1,4 +1,4 @@
-import { Github } from "lucide-react";
+import { Github, LockKeyhole } from "lucide-react";
 import { useState } from "react";
 import { useAdapterContext } from "../../adapters/AdapterContext.jsx";
 import { requiresAdapterLogin } from "../../model/auth.js";
@@ -9,15 +9,22 @@ function AuthenticationGate({ children }) {
   const { adapter, session, login } = useAdapterContext();
   const [authenticating, setAuthenticating] = useState(false);
   const [error, setError] = useState("");
+  const passwordLogin = session.provider === "password";
 
   if (!requiresAdapterLogin(adapter, session)) return children;
 
-  async function signIn() {
+  async function signIn(event) {
+    event.preventDefault();
     if (authenticating) return;
+    const form = new FormData(event.currentTarget);
+    if (passwordLogin) event.currentTarget.elements.namedItem("password").value = "";
     setAuthenticating(true);
     setError("");
     try {
-      await login();
+      await login(passwordLogin ? {
+        username: form.get("username"),
+        password: form.get("password")
+      } : undefined);
     } catch (loginError) {
       setError(loginError.message);
     } finally {
@@ -27,20 +34,17 @@ function AuthenticationGate({ children }) {
 
   return (
     <main className="authentication-gate">
-      <button
-        type="button"
-        className="authentication-gate__button"
-        disabled={authenticating}
-        onClick={signIn}
-      >
-        {authenticating ? <Spinner small /> : <Github size={17} />}
-        <span>{authenticating ? "Signing in…" : "Sign in with GitHub"}</span>
-      </button>
-      {error && (
-        <p className="authentication-gate__error" role="alert">
-          {error}
-        </p>
-      )}
+      <form className="authentication-gate__form" onSubmit={signIn}>
+        {passwordLogin && <>
+          <label>Username<input name="username" autoComplete="username" required /></label>
+          <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+        </>}
+        <button type="submit" className="authentication-gate__button" disabled={authenticating}>
+          {authenticating ? <Spinner small /> : passwordLogin ? <LockKeyhole size={17} /> : <Github size={17} />}
+          <span>{authenticating ? "Signing in…" : passwordLogin ? "Sign in" : "Sign in with GitHub"}</span>
+        </button>
+        {error && <p className="authentication-gate__error" role="alert">{error}</p>}
+      </form>
     </main>
   );
 }

@@ -440,7 +440,7 @@ async function createFilesystemContentAdapter({
   const defaultMediaResolver = apiBackend
     ? (value) =>
         buildImageServiceMediaUrl(value, {
-          baseUrl: apiUrl,
+          baseUrl: imageServiceBaseUrl ?? apiUrl,
           config
         })
     : imageServiceBaseUrl !== undefined

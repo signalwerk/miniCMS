@@ -109,8 +109,10 @@ delete the remote schema or its records.
 
 `name: api` uses `api_url`, or the page origin when it is omitted on a reserved
 connector. Named API connectors require HTTPS. Production API connectors also
-define an exact HTTPS `auth_url`; only the loopback `development` connector may
-omit it. When the service reports that authentication is required, miniCMS uses
+define an exact HTTPS `auth_url` for GitHub authentication. Loopback development
+and API connectors with `authentication: password` omit it. The password flow
+submits credentials to `/api/auth/login` and stores the issued bearer in
+sessionStorage. When a service requires GitHub authentication, miniCMS uses
 the established string popup protocol at `<auth_url>/auth`, keeps the returned
 GitHub token only in memory long enough to send one JSON `{token}` request to
 `<api_url>/api/auth/github`, and immediately discards it. Only the opaque bearer
@@ -226,6 +228,16 @@ media_image:
 
 `minicms build` is project-independent: it does not inspect or copy consumer
 configuration, content, media, preview code, or site output.
+
+## Browser publication
+
+An API project can enable `site.publish: true` in Project settings. Its admin host
+supplies `miniCMS.init({ buildSite })`. The Publish site button reads the saved
+snapshot from `GET /api/publish`, calls the project's `buildSite(snapshot)`
+in the browser, and sends `{ revision, pages }` to the same endpoint with PUT.
+The `pages` mapping contains finished HTML keyed by a directory route such
+as `/` or `/about/`. A same-origin host mounted in a subfolder passes that
+runtime directory as `connectorOptions.default.mountPath`.
 
 ## Project previews
 

@@ -108,6 +108,8 @@ function parseResponseBody(response) {
 async function createApiAdapter({
   apiUrl = "",
   authUrl = "",
+  authentication,
+  mountPath = "/",
   fetchImpl = fetch,
   windowObject,
   storage: suppliedStorage
@@ -116,9 +118,18 @@ async function createApiAdapter({
   const { apiOrigin } = normalizeApiUrl(apiUrl, {
     windowObject: browser
   });
+  if (!/^\/(?:[a-z0-9_.%-]+\/)*$/i.test(mountPath) || /(?:^|\/)\.{1,2}\//.test(mountPath)) {
+    throw new Error("The miniCMS API mount must be an absolute directory path.");
+  }
+  const apiBase = new URL(mountPath, apiOrigin).href;
+  const apiRequestUrl = (path) => new URL(path.slice(1), apiBase).href;
+  const mountedMedia = (path) => path?.startsWith("/") && !path.startsWith("//")
+    ? apiRequestUrl(path)
+    : path;
   const authOrigin = normalizeAuthUrl(authUrl);
   const storage = availableSessionStorage(browser, suppliedStorage);
-  const storageKey = `minicms:api:${apiOrigin}:session`;
+  const storageKey = `minicms:api:${mountPath === "/" ? apiOrigin : apiBase}:session`;
+  const provider = authentication === "password" ? "password" : "github";
   const listeners = new Set();
   let bearer = storage?.getItem(storageKey) || "";
   let loginPromise = null;
@@ -127,7 +138,7 @@ async function createApiAdapter({
   let currentSession = normalizeSession({
     authenticated: false,
     authenticationRequired: true,
-    provider: "github",
+    provider,
     label: "Sign in"
   });
 
@@ -149,7 +160,7 @@ async function createApiAdapter({
     return emitSession({
       authenticated: false,
       authenticationRequired: true,
-      provider: "github",
+      provider,
       label: "Sign in"
     });
   }
@@ -159,7 +170,7 @@ async function createApiAdapter({
     if (bearer && !headers.has("authorization")) {
       headers.set("authorization", `Bearer ${bearer}`);
     }
-    const response = await fetchImpl(new URL(path, `${apiOrigin}/`).toString(), {
+    const response = await fetchImpl(apiRequestUrl(path), {
       ...options,
       headers
     });
@@ -187,7 +198,7 @@ async function createApiAdapter({
 
   async function exchangeGitHubToken(token) {
     const response = await fetchImpl(
-      new URL("/api/auth/github", `${apiOrigin}/`).toString(),
+      apiRequestUrl("/api/auth/github"),
       {
         method: "POST",
         headers: new Headers({ "content-type": "application/json" }),
@@ -242,12 +253,33 @@ async function createApiAdapter({
     }
   }
 
-  function login() {
+  async function beginPasswordLogin(credentials) {
+    try {
+      const exchange = await request("/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(credentials)
+      });
+      if (typeof exchange?.token !== "string" || !exchange.token || !exchange.session?.authenticated) {
+        throw new Error("The miniCMS API did not establish a session.");
+      }
+      storeBearer(exchange.token);
+      return emitSession(exchange.session);
+    } catch (error) {
+      rejectSession();
+      throw error;
+    }
+  }
+
+  function login(credentials) {
     if (currentSession.authenticated || !currentSession.authenticationRequired) {
       return Promise.resolve(currentSession);
     }
     if (!loginPromise) {
-      loginPromise = beginLogin().finally(() => {
+      const pending = currentSession.provider === "password"
+        ? beginPasswordLogin(credentials)
+        : beginLogin();
+      loginPromise = pending.finally(() => {
         loginPromise = null;
       });
     }
@@ -306,23 +338,21 @@ async function createApiAdapter({
   }
 
   function resolveImageUrl(source, options = {}) {
-    return buildImageServiceUrl(source, {
+    return mountedMedia(buildImageServiceUrl(source, {
       ...options,
-      baseUrl: apiOrigin,
       config: currentConfig
-    });
+    }));
   }
 
   async function getImageInfo(source, options = {}) {
     const asset = imageAsset(source);
     if (!asset) return null;
     const response = await fetchImpl(
-      buildImageServiceUrl(asset, {
-        baseUrl: apiOrigin,
+      mountedMedia(buildImageServiceUrl(asset, {
         config: currentConfig,
         info: true,
         collection: options.collection
-      })
+      }))
     );
     const body = await parseResponseBody(response);
     if (!response.ok) {
@@ -381,16 +411,23 @@ async function createApiAdapter({
     login,
     logout,
     resolveMediaUrl(path, options = {}) {
-      return buildImageServiceMediaUrl(path, {
-        baseUrl: apiOrigin,
+      return mountedMedia(buildImageServiceMediaUrl(path, {
         config: currentConfig,
         collection: options.collection
-      });
+      }));
     },
     resolveImageUrl,
     getImageInfo,
     config: loadConfig,
     saveConfig,
+    publication: Object.freeze({
+      snapshot: () => request("/api/publish"),
+      publish: (revision, pages) => request("/api/publish", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ revision, pages })
+      })
+    }),
     list: (collection) =>
       request(`/api/collections/${encodeURIComponent(collection)}`),
     record: (collection, id) =>

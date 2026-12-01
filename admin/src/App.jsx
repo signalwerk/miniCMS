@@ -116,7 +116,7 @@ import { Preview } from "./components/Preview/Preview.jsx";
 import { CollectionTree, ContentTree } from "./components/Trees/Trees.jsx";
 import "./App.scss";
 
-export default function App({ PreviewComponent = null }) {
+export default function App({ PreviewComponent = null, buildSite }) {
   const {
     adapter: api,
     session: adapterSession,
@@ -150,6 +150,7 @@ export default function App({ PreviewComponent = null }) {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -362,6 +363,22 @@ export default function App({ PreviewComponent = null }) {
     setToast(message);
     window.setTimeout(() => setToast(""), 2400);
   }, []);
+
+  async function publishSite() {
+    if (dirty || saving || publishing) return;
+    setPublishing(true);
+    setError("");
+    try {
+      const snapshot = await api.publication.snapshot();
+      const pages = await buildSite(snapshot);
+      await api.publication.publish(snapshot.revision, pages);
+      showToast("Site published");
+    } catch (publishError) {
+      setError(`Could not publish the site: ${publishError.message || publishError}`);
+    } finally {
+      setPublishing(false);
+    }
+  }
 
   async function toggleAdapterSession() {
     if (!adapterSession.authenticationRequired || authenticating) return;
@@ -2520,6 +2537,17 @@ export default function App({ PreviewComponent = null }) {
             <i />
             {dirty ? "Unsaved changes" : "All changes saved"}
           </span>
+          {config?.site?.publish === true && api.publication && typeof buildSite === "function" && (
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={publishSite}
+              disabled={dirty || saving || publishing}
+              title={dirty ? "Save your changes before publishing" : undefined}
+            >
+              {publishing ? <><Spinner small /> Publishing site</> : "Publish site"}
+            </button>
+          )}
           <div className="save-actions">
             <button
               type="button"

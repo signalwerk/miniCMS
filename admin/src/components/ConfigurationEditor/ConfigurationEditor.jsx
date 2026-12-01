@@ -1321,7 +1321,23 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
               })}
             />
           </FormField>
-          <FormField
+          <FormField label="Authentication">
+            <SelectInput
+              value={connector.authentication || "github"}
+              onChange={(value) => updateConnector((next) => {
+                if (value === "password") {
+                  next.authentication = value;
+                  delete next.auth_url;
+                } else {
+                  delete next.authentication;
+                }
+              })}
+            >
+              <option value="github">GitHub</option>
+              <option value="password">Username and password</option>
+            </SelectInput>
+          </FormField>
+          {connector.authentication !== "password" && <FormField
             label="Authentication URL"
             optional={connectorKey === "development"}
           >
@@ -1332,7 +1348,7 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
                 setOptional(next, "auth_url", value);
               })}
             />
-          </FormField>
+          </FormField>}
         </>
       ) : (
         <>
@@ -1651,6 +1667,16 @@ function SiteEditor({
             placeholder="en"
           />
         </FormField>
+        {connectors.default?.name === "api" && <div className="configuration-inline-setting">
+          <span><strong>Site publishing</strong></span>
+          <Switch
+            checked={site.publish === true}
+            label="Site publishing"
+            onChange={(value) => update((next) => {
+              setOptional(next.site, "publish", value ? true : undefined);
+            })}
+          />
+        </div>}
       </section>
       <div className="configuration-subheading configuration-subheading--major">
         <div><strong>Connectors</strong></div>

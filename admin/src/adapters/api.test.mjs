@@ -95,6 +95,35 @@ function browserFixture(origin = "https://admin.example.com") {
   };
 }
 
+test("authenticates and publishes through a mounted password API", async () => {
+  const browser = browserFixture();
+  const calls = [];
+  const adapter = await createApiAdapter({
+    mountPath: "/review/new/",
+    authentication: "password",
+    windowObject: browser.windowObject,
+    fetchImpl: async (input, options) => {
+      const path = new URL(input).pathname;
+      calls.push({ path, options });
+      if (path.endsWith("/auth/session")) return json({ provider: "password" });
+      if (path.endsWith("/auth/login")) {
+        assert.deepEqual(JSON.parse(options.body), { username: "editor", password: "password-fixture" });
+        return json({ token: "opaque", session: { authenticated: true, provider: "password" } });
+      }
+      assert.equal(options.headers.get("authorization"), "Bearer opaque");
+      return json(options.method === "PUT" ? { published: true } : { revision: "saved" });
+    }
+  });
+  assert.equal((await adapter.login({ username: "editor", password: "password-fixture" })).authenticated, true);
+  const { revision } = await adapter.publication.snapshot();
+  const pages = { "/": "<!doctype html><h1>Home</h1>" };
+  assert.equal((await adapter.publication.publish(revision, pages)).published, true);
+  assert.deepEqual(JSON.parse(calls.at(-1).options.body), { revision, pages });
+  assert.ok(calls.every(({ path }) => path.startsWith("/review/new/api/")));
+  assert.deepEqual(browser.storage.writes.map(({ value }) => value), ["opaque"]);
+  assert.match(adapter.resolveImageUrl(HERO_ASSET, { collection: "images" }), /\/review\/new\/v1\/media\//);
+});
+
 test("validates and normalizes miniCMS API origins", () => {
   const localBrowser = browserFixture("http://127.0.0.1:4321");
   assert.equal(

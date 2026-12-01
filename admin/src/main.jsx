@@ -59,7 +59,7 @@ function init(options = {}) {
       const application = (
         <AdapterProvider adapter={adapter}>
           <AuthenticationGate>
-            <App PreviewComponent={PreviewComponent} />
+            <App PreviewComponent={PreviewComponent} buildSite={options.buildSite} />
           </AuthenticationGate>
         </AdapterProvider>
       );

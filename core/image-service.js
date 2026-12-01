@@ -729,7 +729,13 @@ function parseImageServiceUrl(value) {
   }
   if (url.search || url.hash) return null;
 
-  const segments = url.pathname.slice(1).split("/");
+  const pathSegments = url.pathname.slice(1).split("/");
+  if (baseUrl && pathSegments.length > 6) {
+    const mount = pathSegments.slice(0, -6);
+    if (!mount.every((segment) => /^[a-z0-9_.%-]+$/i.test(segment))) return null;
+    baseUrl += "/" + mount.join("/");
+  }
+  const segments = baseUrl ? pathSegments.slice(-6) : pathSegments;
   if (
     segments.length !== 6 ||
     !CACHE_SCHEMA_PATTERN.test(segments[0]) ||

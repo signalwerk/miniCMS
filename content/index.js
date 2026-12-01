@@ -13,7 +13,11 @@ function isMapping(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-export { prependImageServiceOperations } from "../core/image-service.js";
+export {
+  buildImageServiceMediaUrl,
+  buildImageServiceUrl,
+  prependImageServiceOperations
+} from "../core/image-service.js";
 export {
   INLINE_LINK_PREFIX,
   buildInlineLinkUrl,
