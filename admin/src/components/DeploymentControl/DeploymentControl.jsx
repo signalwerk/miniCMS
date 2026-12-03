@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import { Check, ChevronDown, CloudOff } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import "./DeploymentControl.scss";
@@ -44,7 +45,7 @@ function DeploymentControl({ active, onChange }) {
       setOpen(false);
       triggerRef.current?.focus();
     } catch (changeError) {
-      setError(changeError.message || "Could not change the deployment mode.");
+      setError(changeError.message || t("Could not change the deployment mode."));
       window.setTimeout(() => optionRef.current?.focus(), 0);
     } finally {
       setChanging(false);
@@ -69,12 +70,12 @@ function DeploymentControl({ active, onChange }) {
         ref={triggerRef}
         type="button"
         className="deployment-control__trigger"
-        aria-label={active ? "Save options, deployments skipped" : "Save options"}
+        aria-label={active ? t("Save options, deployments skipped") : t("Save options")}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-disabled={changing}
-        title={active ? "Deployments are skipped" : "Save options"}
+        title={active ? t("Deployments are skipped") : t("Save options")}
         onClick={() => {
           if (!changing) setOpen((value) => !value);
         }}
@@ -117,16 +118,16 @@ function DeploymentControl({ active, onChange }) {
                 <strong>
                   {changing
                     ? active
-                      ? "Resuming deployment"
-                      : "Pausing deployments"
-                    : "Skip deployments"}
+                      ? t("Resuming deployment")
+                      : t("Pausing deployments")
+                    : t("Skip deployments")}
                 </strong>
                 <small>
                   {active ? (
-                    "Turn this off to deploy the latest saved GitHub state."
+                    t("Turn this off to deploy the latest saved GitHub state.")
                   ) : (
                     <>
-                      Add <code>[ci skip]</code> to every GitHub commit.
+                      {t("Add") + " "}<code>[ci skip]</code>{" " + t("to every GitHub commit.")}
                     </>
                   )}
                 </small>
@@ -135,7 +136,7 @@ function DeploymentControl({ active, onChange }) {
           </div>
           {error && (
             <p className="deployment-control__error" role="alert">
-              {error}
+              {t(error)}
             </p>
           )}
         </div>

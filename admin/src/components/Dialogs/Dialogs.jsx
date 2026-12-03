@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import {
   ArrowDown,
   ArrowUp,
@@ -145,8 +146,8 @@ function InsertionDialog({
             <Plus size={18} />
           </span>
           <div>
-            <h2>{kind === "collection" ? "Insert collection item" : "Insert content"}</h2>
-            <p>Choose a position and one of the types allowed by the configuration.</p>
+            <h2>{kind === "collection" ? t("Insert collection item") : t("Insert content")}</h2>
+            <p>{t("Choose a position and one of the types allowed by the configuration.")}</p>
           </div>
           <button type="button" onClick={onCancel}>
             <X size={18} />
@@ -156,7 +157,7 @@ function InsertionDialog({
         <ChoiceTabs
           items={modes.map((mode) => ({
             value: mode.id,
-            label: mode.label,
+            label: t(mode.label),
             icon: mode.id === "before"
               ? <ArrowUp size={14} />
               : mode.id === "after"
@@ -166,7 +167,7 @@ function InsertionDialog({
             disabled: !mode.choices.length
           }))}
           value={activeMode?.id}
-          label="Insertion position"
+          label={t("Insertion position")}
           onChange={(nextModeId) => {
             const nextMode = modes.find((mode) => mode.id === nextModeId);
             if (nextMode) chooseMode(nextMode);
@@ -179,7 +180,7 @@ function InsertionDialog({
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search allowed types…"
+              placeholder={t("Search allowed types…")}
               autoFocus
             />
             {search && (
@@ -207,8 +208,8 @@ function InsertionDialog({
                     <strong>{type?.label || choice.typeName}</strong>
                     <small>
                       {choice.slotLabel
-                        ? `${type?.kind || "content"} · ${choice.slotLabel}`
-                        : type?.kind || "document"}
+                        ? `${t(type?.kind || "content")} · ${choice.slotLabel}`
+                        : type?.kind || t("document")}
                     </small>
                   </span>
                   {choice.key === selectedChoice?.key && <Check size={15} />}
@@ -216,8 +217,8 @@ function InsertionDialog({
               );
             })}
             {!filteredChoices.length && (
-              <EmptyState icon={Search} title="No matching types">
-                Try another search or insertion position.
+              <EmptyState icon={Search} title={t("No matching types")}>
+                {t("Try another search or insertion position.")}
               </EmptyState>
             )}
           </div>
@@ -226,18 +227,18 @@ function InsertionDialog({
             <div className="insertion-dialog__record-fields">
               <div className="field">
                 <div className="field__heading">
-                  <label htmlFor="insert-title">Title</label>
+                  <label htmlFor="insert-title">{t("Title")}</label>
                 </div>
                 <input
                   id="insert-title"
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
-                  placeholder={`Untitled ${nodeTypes[selectedChoice.typeName]?.label || "item"}`}
+                  placeholder={t("Untitled {0}", [nodeTypes[selectedChoice.typeName]?.label || t("item")])}
                 />
               </div>
               <div className="field">
                 <div className="field__heading">
-                  <label>Filename</label>
+                  <label>{t("Filename")}</label>
                 </div>
                 <div className="generated-filename">
                   <code>{`${filenameSlug ? `${filenameSlug}-` : ""}<id>.${String(
@@ -245,7 +246,7 @@ function InsertionDialog({
                   ).replace(/^\./, "")}`}</code>
                   {collection?.slug && (
                     <small title={collection.slug}>
-                      Generated from {collection.slug}
+                      {t("Generated from") + " "}{collection.slug}
                     </small>
                   )}
                 </div>
@@ -277,18 +278,18 @@ function InsertionDialog({
           {error && (
             <div className="inline-error">
               <CircleAlert size={15} />
-              {error}
+              {t(error)}
             </div>
           )}
         </div>
 
         <div className="dialog__footer">
           <button type="button" className="button button--secondary" onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button type="submit" className="button button--primary" disabled={!canInsert}>
             {busy ? <Spinner small /> : <Plus size={15} />}
-            {kind === "collection" ? "Create item" : "Insert content"}
+            {kind === "collection" ? t("Create item") : t("Insert content")}
           </button>
         </div>
       </form>
@@ -444,7 +445,7 @@ function ConfirmationDialog({
           </div>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t("Close")}
             onClick={onCancel}
             disabled={busy}
           >
@@ -456,7 +457,7 @@ function ConfirmationDialog({
           <div className="dialog__body">
             <div className="inline-error" role="alert">
               <CircleAlert size={15} aria-hidden="true" />
-              {error}
+              {t(error)}
             </div>
           </div>
         )}
@@ -469,7 +470,7 @@ function ConfirmationDialog({
             onClick={onCancel}
             disabled={busy}
           >
-            Cancel
+            {t("Cancel")}
             <Shortcut keys="Esc" label="Escape" />
           </button>
           <button
@@ -493,7 +494,7 @@ function ConfirmationDialog({
             ) : (
               <Check size={15} />
             )}
-            {confirmLabel}
+            {t(confirmLabel)}
             {confirmShortcut && <PrimaryShortcut keyName="D" />}
           </button>
           {hasSecondaryAction && (
@@ -501,7 +502,7 @@ function ConfirmationDialog({
               type="submit"
               className="button button--primary"
               aria-keyshortcuts="Enter Control+S Meta+S"
-              title={`${secondaryLabel} (Command/Ctrl+S)`}
+              title={t("{0} (Command/Ctrl+S)", [t(secondaryLabel)])}
               autoFocus
               disabled={busy}
             >
@@ -510,7 +511,7 @@ function ConfirmationDialog({
               ) : (
                 <Check size={15} />
               )}
-              {secondaryLabel}
+              {t(secondaryLabel)}
               <PrimaryShortcut keyName="S" />
             </button>
           )}

@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import { FileText, Upload } from "lucide-react";
 import { useAdapter } from "../../adapters/AdapterContext.jsx";
 import { DEFAULT_FILE_ACCEPT } from "../../../../core/media.js";
@@ -37,7 +38,7 @@ function FileUploadField({ id, field, value, collectionName, onChange }) {
       aria-busy={upload.uploading}
       {...upload.dropProps}
     >
-      {upload.dragging && <span className="media-upload-drop-hint">Drop file to upload</span>}
+      {upload.dragging && <span className="media-upload-drop-hint">{t("Drop file to upload")}</span>}
       {value ? (
         <a
           className="file-upload-field__file"
@@ -57,7 +58,7 @@ function FileUploadField({ id, field, value, collectionName, onChange }) {
       ) : (
         <div className="file-upload-field__empty">
           <FileText size={18} aria-hidden="true" />
-          <span>No file selected</span>
+          <span>{t("No file selected")}</span>
         </div>
       )}
       <div className="file-upload-field__actions">
@@ -68,7 +69,7 @@ function FileUploadField({ id, field, value, collectionName, onChange }) {
           onClick={() => upload.inputRef.current?.click()}
         >
           {upload.uploading ? <Spinner small /> : <Upload size={14} />}
-          {value ? "Replace" : "Upload"}
+          {value ? t("Replace") : t("Upload")}
         </button>
         {value && (
           <button
@@ -80,7 +81,7 @@ function FileUploadField({ id, field, value, collectionName, onChange }) {
               onChange("");
             }}
           >
-            Clear
+            {t("Clear")}
           </button>
         )}
       </div>

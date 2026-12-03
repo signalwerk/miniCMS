@@ -1,3 +1,4 @@
+import { initializeLanguage, setDefaultLanguage, t } from "./i18n/messages.js";
 import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
@@ -18,7 +19,7 @@ function resolveRoot(rootOrSelector) {
   if (typeof candidate === "string") {
     const element = document.querySelector(candidate);
     if (element) return element;
-    throw new Error(`Could not find the miniCMS root "${candidate}".`);
+    throw new Error(t("Could not find the miniCMS root \"{0}\".", [candidate]));
   }
   if (candidate?.nodeType === 1) return candidate;
   throw new TypeError(
@@ -41,8 +42,15 @@ function init(options = {}) {
 
   initialization = (async () => {
     const PreviewComponent = lockPreviewRegistration();
-    const root = createRoot(resolveRoot(options.root ?? options.target));
+    const element = resolveRoot(options.root ?? options.target);
+    const root = createRoot(element);
     try {
+      const configUrl = bootstrapUrl(options.configUrl);
+      initializeLanguage(
+        element,
+        (configUrl ?? new URL("./cms.config.yml", document.baseURI)).href,
+        options.config?.site?.admin_locale
+      );
       const suppliedAdapter =
         options.adapter && typeof options.adapter === "object"
           ? options.adapter
@@ -51,7 +59,8 @@ function init(options = {}) {
         suppliedAdapter ||
         (await createAdapter({
           bootstrapConfig: options.config,
-          bootstrapUrl: bootstrapUrl(options.configUrl),
+          bootstrapUrl: configUrl,
+          onBootstrapConfig: (config) => setDefaultLanguage(config.site?.admin_locale),
           fetchImpl: options.fetchImpl,
           environment: options.environment,
           connectorOptions: options.connectorOptions
@@ -74,14 +83,14 @@ function init(options = {}) {
     } catch (error) {
       root.render(
         <div className="boot-screen boot-screen--error">
-          <strong>Could not open miniCMS</strong>
-          <p>{error.message}</p>
+          <strong>{t("Could not open miniCMS")}</strong>
+          <p>{t(error.message)}</p>
           <button
             type="button"
             className="button button--primary"
             onClick={() => location.reload()}
           >
-            Retry
+            {t("Retry")}
           </button>
         </div>
       );

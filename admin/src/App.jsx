@@ -1,3 +1,6 @@
+import { sentenceLabel, setDefaultLanguage, t } from "./i18n/messages.js";
+import { LanguageSelect, useInterfaceLanguage } from "./i18n/LanguageSelect.jsx";
+import { localizeEditorSchema } from "./i18n/schema.js";
 import {
   Check,
   ChevronRight,
@@ -117,6 +120,7 @@ import { CollectionTree, ContentTree } from "./components/Trees/Trees.jsx";
 import "./App.scss";
 
 export default function App({ PreviewComponent = null, buildSite }) {
+  const interfaceLanguage = useInterfaceLanguage();
   const {
     adapter: api,
     session: adapterSession,
@@ -128,6 +132,9 @@ export default function App({ PreviewComponent = null, buildSite }) {
     () => deployment?.skip === true
   );
   const [config, setConfig] = useState(null);
+  useEffect(() => {
+    if (config) setDefaultLanguage(config.site?.admin_locale);
+  }, [config]);
   const [activeCollection, setActiveCollection] = useState("");
   const [items, setItems] = useState([]);
   const [record, setRecord] = useState(null);
@@ -174,16 +181,22 @@ export default function App({ PreviewComponent = null, buildSite }) {
   const breadcrumbRef = useRef(null);
   const workspaceRef = useRef(null);
   const leftRailRef = useRef(null);
-  const collections = useMemo(() => collectionEntries(config), [config]);
+  const editorSchema = useMemo(
+    () => localizeEditorSchema(config, interfaceLanguage),
+    [config, interfaceLanguage]
+  );
+  const collections = useMemo(() => collectionEntries(editorSchema), [editorSchema]);
   const navigationCollections = useMemo(() => [
     ...collections.filter((entry) => !isSingletonCollection(entry)),
     ...collections.filter(isSingletonCollection)
   ], [collections]);
   const collection = collections.find((entry) => entry.name === activeCollection);
+  const collectionLabel = sentenceLabel(collection?.label || collection?.name || t("records"));
   const isSingleton = isSingletonCollection(collection);
   const isTableView = !isSingleton && collection?.views?.list?.type === "table";
   const collectionHasPreview = Boolean(collection && PreviewComponent);
-  const nodeTypes = config?.node_types ?? {};
+  const nodeTypes = editorSchema?.node_types ?? {};
+  const accountLabel = adapterSession.login ? adapterSession.label : t(adapterSession.label);
   const documentType = collection ? nodeTypes[collection.node_type] : null;
   const documentHasHidden = Boolean(typeField(documentType, "hidden"));
   const treeItems = useMemo(
@@ -316,13 +329,13 @@ export default function App({ PreviewComponent = null, buildSite }) {
     (activeTreeSelection === "collection" && selectedRecordIds.size > 1
       ? {
           count: selectedRecordIds.size,
-          label: collection?.label?.toLowerCase() || "records",
+          label: collectionLabel,
           icon: Files
         }
       : activeTreeSelection === "content" && selectedContentIds.size > 1
         ? {
             count: selectedContentIds.size,
-            label: "content items",
+            label: t("content items"),
             icon: Layers3
           }
         : null);
@@ -349,11 +362,11 @@ export default function App({ PreviewComponent = null, buildSite }) {
     try {
       await deployment.setSkip(next);
       setSkipDeployments(deployment.skip === true);
-      showToast(next ? "Deployments skipped" : "Deployments resumed");
+      showToast(next ? t("Deployments skipped") : t("Deployments resumed"));
     } catch (deploymentError) {
       setSkipDeployments(deployment.skip === true);
       setError(
-        `Could not update deployment setting: ${deploymentError.message || deploymentError}`
+        t("Could not update deployment setting: {0}", [deploymentError.message || deploymentError])
       );
       throw deploymentError;
     }
@@ -372,9 +385,9 @@ export default function App({ PreviewComponent = null, buildSite }) {
       const snapshot = await api.publication.snapshot();
       const pages = await buildSite(snapshot);
       await api.publication.publish(snapshot.revision, pages);
-      showToast("Site published");
+      showToast(t("Site published"));
     } catch (publishError) {
-      setError(`Could not publish the site: ${publishError.message || publishError}`);
+      setError(t("Could not publish the site: {0}", [publishError.message || publishError]));
     } finally {
       setPublishing(false);
     }
@@ -390,7 +403,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
         return;
       }
       const nextSession = await loginAdapter();
-      showToast(`Signed in as ${nextSession.login || nextSession.label}`);
+      showToast(t("Signed in as {0}", [nextSession.login || nextSession.label]));
       if (activeCollection) await loadCollection(activeCollection);
     } catch (loginError) {
       setError(loginError.message);
@@ -877,7 +890,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
         if (active) {
           setSkipDeployments(deployment.skip === true);
           setError(
-            `Could not synchronize deployment setting: ${deploymentError.message || deploymentError}`
+            t("Could not synchronize deployment setting: {0}", [deploymentError.message || deploymentError])
           );
         }
       }
@@ -988,9 +1001,9 @@ export default function App({ PreviewComponent = null, buildSite }) {
       return;
     }
     setConfirmation({
-      title: "Discard unsaved changes?",
+      title: t("Discard unsaved changes?"),
       description:
-        "The current record has changes that have not been saved. This action cannot be undone.",
+        t("The current record has changes that have not been saved. This action cannot be undone."),
       confirmLabel: "Discard changes",
       discard: true,
       secondaryLabel: "Save changes",
@@ -1232,7 +1245,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
       );
       setDirty(false);
       if (creatingSingleton) replaceSelectionHash({ collectionName: activeCollection, recordId: record.id });
-      showToast(`${record.properties?.title || record.id} saved`);
+      showToast(t("{0} saved", [record.properties?.title || record.id]));
       return true;
     } catch (saveError) {
       setError(saveError.message);
@@ -1286,18 +1299,18 @@ export default function App({ PreviewComponent = null, buildSite }) {
       replaceSelectionHash({ collectionName: nextCollection });
       await loadCollection(nextCollection);
     }
-    showToast("CMS settings saved");
+    showToast(t("CMS settings saved"));
     return result.config;
   }
 
   async function saveTableQuickFilters(collectionName, userCreated) {
     if (!config?.collections?.[collectionName]) {
-      throw new Error("The collection is no longer available.");
+      throw new Error(t("The collection is no longer available."));
     }
     const nextConfig = structuredClone(config);
     const nextList = nextConfig.collections[collectionName].views?.list;
     if (!nextList) {
-      throw new Error("The collection does not define a table view.");
+      throw new Error(t("The collection does not define a table view."));
     }
     nextList.quick_filters ??= {};
     if (Object.keys(userCreated ?? {}).length) {
@@ -1311,7 +1324,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
 
     const result = await api.saveConfig(nextConfig);
     setConfig(result.config);
-    showToast("Quick filters saved");
+    showToast(t("Quick filters saved"));
     return (
       result.config.collections?.[collectionName]?.views?.list?.quick_filters
         ?.user_created ?? {}
@@ -1321,7 +1334,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
   async function editTableField(item, column, value) {
     if (saving || column.field.startsWith("$")) return;
     if (dirty && record?.id === item.id) {
-      setError("Save the current inspector changes before editing this table row.");
+      setError(t("Save the current inspector changes before editing this table row."));
       return;
     }
     const fieldName = column.field.replace(/^properties\./, "");
@@ -1346,7 +1359,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
         )
       );
       if (record?.id === item.id) setRecord(nextRecord);
-      showToast(`${column.label || fieldName} updated`);
+      showToast(t("{0} updated", [column.label || fieldName]));
     } catch (editError) {
       setError(editError.message);
     } finally {
@@ -1358,7 +1371,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
     if (isSingleton) return;
     if (!record || !collection?.slug || saving) return;
     if (dirty) {
-      setError("Save the current changes before regenerating its YAML filename.");
+      setError(t("Save the current changes before regenerating its YAML filename."));
       return;
     }
     const currentFilename =
@@ -1367,7 +1380,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
       fields: record.properties
     });
     if (nextFilename === currentFilename) {
-      showToast("Filename already matches the configured slug");
+      showToast(t("Filename already matches the configured slug"));
       return;
     }
     setSaving(true);
@@ -1377,7 +1390,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
       setDirty(false);
       await loadCollection(activeCollection, record.id);
       showToast(
-        `${currentFilename} renamed to ${result?.item?.filename ?? nextFilename}`
+        t("{0} renamed to {1}", [currentFilename, result?.item?.filename ?? nextFilename])
       );
     } catch (renameError) {
       setError(renameError.message);
@@ -1421,7 +1434,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
     } else {
       await loadCollection(activeCollection, newRecord.id);
     }
-    showToast(`${newRecord.properties.title} created`);
+    showToast(t("{0} created", [newRecord.properties.title]));
   }
 
   async function copySelectedRecords() {
@@ -1448,7 +1461,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
         records
       });
       showToast(
-        `${records.length} ${records.length === 1 ? "record" : "records"} copied`
+        t("{0} {1} copied", [records.length, records.length === 1 ? t("record") : t("records")])
       );
     } catch (copyError) {
       setError(copyError.message);
@@ -1683,7 +1696,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
         await loadRecord(activeCollection, createdIds[0]);
       }
       showToast(
-        `${createdIds.length} ${createdIds.length === 1 ? "record" : "records"} ${action}`
+        t("{0} {1} {2}", [createdIds.length, createdIds.length === 1 ? t("record") : t("records"), t(action)])
       );
       return createdIds;
     } catch (copyError) {
@@ -1715,7 +1728,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
     const nodes = copyableContentNodes.map((node) => structuredClone(node));
     setClipboard({ kind: "content", nodes });
     showToast(
-      `${nodes.length} content ${nodes.length === 1 ? "item" : "items"} copied`
+      t("{0} {1} copied", [nodes.length, nodes.length === 1 ? t("content item") : t("content items")])
     );
   }
 
@@ -1753,7 +1766,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
     setSelectedId(pastedIds.at(-1));
     setSelectedContentSlot(null);
     showToast(
-      `${nodes.length} content ${nodes.length === 1 ? "item" : "items"} pasted`
+      t("{0} {1} pasted", [nodes.length, nodes.length === 1 ? t("content item") : t("content items")])
     );
   }
 
@@ -1899,7 +1912,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
         setActiveTreeSelection("collection");
       }
       showToast(
-        `${selectedItems.length} ${selectedItems.length === 1 ? "record" : "records"} deleted`
+        t("{0} {1} deleted", [selectedItems.length, selectedItems.length === 1 ? t("record") : t("records")])
       );
     } catch (deleteError) {
       if (deletedIds.size) {
@@ -1926,7 +1939,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
     if (isSingleton) return;
     if (!recordIds.size || saving) return;
     if (dirty) {
-      setError("Save or discard your changes before checking links and deleting records.");
+      setError(t("Save or discard your changes before checking links and deleting records."));
       return;
     }
     const selectedItems = items.filter((item) => recordIds.has(item.id));
@@ -1945,7 +1958,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
         unselectedChildren.map((item) => item.parent)
       ).size;
       setError(
-        `Select or move all children before deleting ${parentCount === 1 ? "this parent" : "these parents"}.`
+        t("Select or move all children before deleting {0}.", [parentCount === 1 ? t("this parent") : t("these parents")])
       );
       return;
     }
@@ -1967,8 +1980,8 @@ export default function App({ PreviewComponent = null, buildSite }) {
     }
 
     const count = selectedItems.length;
-    const singular = collection?.label_singular?.toLowerCase() || "record";
-    const plural = collection?.label?.toLowerCase() || "records";
+    const singular = sentenceLabel(collection?.label_singular || t("record"));
+    const plural = collectionLabel;
     const deletedFilenames = collection?.delete_files_with_record
       ? [
           ...new Set(
@@ -1980,26 +1993,24 @@ export default function App({ PreviewComponent = null, buildSite }) {
       : [];
     const recordWarning =
       count === 1
-        ? `This permanently removes “${selectedItems[0].title}” and its YAML file.`
-        : `This permanently removes the ${count} selected records and their YAML files.`;
+        ? t("This permanently removes “{0}” and its YAML file.", [selectedItems[0].title])
+        : t("This permanently removes the {0} selected records and their YAML files.", [count]);
     const fileWarning = deletedFilenames.length
       ? deletedFilenames.length === 1
-        ? ` The uploaded file “${deletedFilenames[0]}” will also be permanently deleted when no other record uses it.`
-        : ` Unshared uploaded files will also be permanently deleted: ${deletedFilenames
-            .map((filename) => `“${filename}”`)
-            .join(", ")}.`
+        ? " " + t("The uploaded file “{0}” will also be permanently deleted when no other record uses it.", [deletedFilenames[0]])
+        : " " + t("Unshared uploaded files will also be permanently deleted: {0}.", [deletedFilenames.join(", ")])
       : "";
     const deletionCollection = activeCollection;
     const ids = new Set(recordIds);
     const details = {
-      title: `Delete ${count} ${count === 1 ? singular : plural}?`,
+      title: t("Delete {0} {1}?", [count, count === 1 ? singular : plural]),
       description: `${recordWarning}${fileWarning}`,
-      confirmLabel: count === 1 ? `Delete ${singular}` : `Delete ${count} records`,
+      confirmLabel: count === 1 ? t("Delete {0}", [singular]) : t("Delete {0} records", [count]),
       danger: true
     };
     setConfirmation({
       ...details,
-      description: `${details.description} Check for links before continuing.`,
+      description: t("{0} Check for links before continuing.", [details.description]),
       confirmLabel: "Check usage",
       onConfirm: async () => {
         const plan = await inspectDeletionUsage(api, config, deletionCollection, ids);
@@ -2012,7 +2023,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               try {
                 await repairDeletionUsage(api, config, plan, resolutions);
               } catch (error) {
-                throw new Error(`${error.message} Some links may already have been updated; retry checks the current records.`);
+                throw new Error(t("{0} Some links may already have been updated; retry checks the current records.", [error.message]));
               } finally {
                 setSaving(false);
               }
@@ -2023,10 +2034,10 @@ export default function App({ PreviewComponent = null, buildSite }) {
         } else {
           setConfirmation({
             ...details,
-            description: `No links found in this admin’s configured collections. ${details.description}`,
+            description: t("No links found in this admin’s configured collections. {0}", [details.description]),
             onConfirm: async () => {
               const latest = await inspectDeletionUsage(api, config, deletionCollection, ids);
-              if (latest.records.length) throw new Error("New links were found. Cancel and check usage again.");
+              if (latest.records.length) throw new Error(t("New links were found. Cancel and check usage again."));
               await deleteRecords(ids);
             }
           });
@@ -2058,7 +2069,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
     setSelectedContentIds(new Set([keptId]));
     setContentSelectionAnchor(keptId);
     setSelectedContentSlot(null);
-    showToast(`${nodes.length} ${label} items combined`);
+    showToast(t("{0} {1} items combined", [nodes.length, label]));
   }
 
   function duplicateSelectedContent() {
@@ -2082,7 +2093,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
         maximumViolation.slotName
       ];
       setError(
-        `${slot?.label || maximumViolation.slotName} accepts at most ${maximumViolation.maximum} ${maximumViolation.maximum === 1 ? "item" : "items"}.`
+        t("{0} accepts at most {1} {2}.", [slot?.label || maximumViolation.slotName, maximumViolation.maximum, maximumViolation.maximum === 1 ? t("item") : t("items")])
       );
       return;
     }
@@ -2127,7 +2138,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
     setContentSelectionAnchor(duplicateIds[0]);
     setSelectedContentSlot(null);
     showToast(
-      `${duplicateIds.length} content ${duplicateIds.length === 1 ? "item" : "items"} duplicated`
+      t("{0} {1} duplicated", [duplicateIds.length, duplicateIds.length === 1 ? t("content item") : t("content items")])
     );
   }
 
@@ -2167,7 +2178,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
     setContentSelectionAnchor(selectedNode.id);
     setSelectedContentSlot(null);
     setInsertDialog(null);
-    showToast(`${nodeTypes[node.type]?.label || node.type} inserted`);
+    showToast(t("{0} inserted", [nodeTypes[node.type]?.label || node.type]));
   }
 
   function moveContentByDrag(drag, drop) {
@@ -2266,7 +2277,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
           setPageExpanded((current) => new Set([...current, parentItem.id]));
         }
       }
-      showToast(`${draggedItem.title} moved`);
+      showToast(t("{0} moved", [draggedItem.title]));
     } catch (moveError) {
       setError(moveError.message);
     } finally {
@@ -2315,7 +2326,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
     setContentSelectionAnchor(nextSelectedId);
     setSelectedContentSlot(null);
     showToast(
-      `${selectedCount} content ${selectedCount === 1 ? "item" : "items"} deleted`
+      t("{0} {1} deleted", [selectedCount, selectedCount === 1 ? t("content item") : t("content items")])
     );
   }
 
@@ -2339,7 +2350,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
     if (violation) {
       const slot = nodeTypes[violation.parentType]?.slots?.[violation.slotName];
       setError(
-        `${slot?.label || violation.slotName} requires at least ${violation.minimum} ${violation.minimum === 1 ? "item" : "items"}.`
+        t("{0} requires at least {1} {2}.", [slot?.label || violation.slotName, violation.minimum, violation.minimum === 1 ? t("item") : t("items")])
       );
       return;
     }
@@ -2347,12 +2358,12 @@ export default function App({ PreviewComponent = null, buildSite }) {
     const nestedNote = selectedNodes.some(
       (node) => descendantIds(node).size
     )
-      ? " Nested content inside them will also be removed."
+      ? " " + t("Nested content inside them will also be removed.")
       : "";
     setConfirmation({
-      title: `Delete ${count} content ${count === 1 ? "item" : "items"}?`,
-      description: `This removes the selected content from the current record.${nestedNote}`,
-      confirmLabel: count === 1 ? "Delete item" : `Delete ${count} items`,
+      title: t("Delete {0} {1}?", [count, count === 1 ? t("content item") : t("content items")]),
+      description: t("This removes the selected content from the current record.{0}", [nestedNote]),
+      confirmLabel: count === 1 ? t("Delete item") : t("Delete {0} items", [count]),
       danger: true,
       onConfirm: () => deleteSelectedContent(selectedNodes, count)
     });
@@ -2385,7 +2396,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               className="breadcrumb-link"
               title={
                 isTableView
-                  ? `Back to ${collection?.label}`
+                  ? t("Back to {0}", [collection?.label])
                   : collection?.label
               }
               onClick={onCollectionClick}
@@ -2427,7 +2438,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
                         <button
                           type="button"
                           className="breadcrumb-link is-current"
-                          title={`${selectedSlotLabel} slot`}
+                          title={t("{0} slot", [selectedSlotLabel])}
                           aria-current="page"
                           onClick={() =>
                             changeContentSlotSelection({
@@ -2445,14 +2456,14 @@ export default function App({ PreviewComponent = null, buildSite }) {
             ) : (
               <span className="breadcrumb-segment">
                 <ChevronRight size={13} />
-                <strong>No selection</strong>
+                <strong>{t("No selection")}</strong>
               </span>
             )}
           </div>
           <div className="pane-heading__right">
             <span className="status-pill">
               <i />
-              Draft workspace
+              {t("Draft workspace")}
             </span>
           </div>
         </div>
@@ -2471,7 +2482,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
           />
         ) : (
           <EmptyState
-            title={`No ${collection?.label_singular?.toLowerCase()} selected`}
+            title={t("No {0} selected", [sentenceLabel(collection?.label_singular || t("item"))])}
           />
         )}
       </section>
@@ -2483,7 +2494,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
       <div className="boot-screen">
         <BrandMark />
         <Spinner />
-        <span>Opening miniCMS</span>
+        <span>{t("Opening miniCMS")}</span>
       </div>
     );
   }
@@ -2492,10 +2503,10 @@ export default function App({ PreviewComponent = null, buildSite }) {
     return (
       <div className="boot-screen boot-screen--error">
         <CircleAlert size={28} />
-        <strong>Could not open the studio</strong>
-        <p>{error}</p>
+        <strong>{t("Could not open the studio")}</strong>
+        <p>{t(error)}</p>
         <button type="button" className="button button--primary" onClick={() => location.reload()}>
-          <RefreshCw size={15} /> Retry
+          <RefreshCw size={15} />{" " + t("Retry")}
         </button>
       </div>
     );
@@ -2504,7 +2515,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <nav className="collection-nav" aria-label="Collections">
+        <nav className="collection-nav" aria-label={t("Collections")}>
           {navigationCollections.map((entry) => {
             const Icon = iconFor(entry.icon, Files);
             return (
@@ -2528,14 +2539,15 @@ export default function App({ PreviewComponent = null, buildSite }) {
             }
           >
             <Settings2 size={15} strokeWidth={1.8} />
-            Settings
+            {t("Settings")}
           </button>
         </nav>
 
         <div className="topbar__actions">
+          <LanguageSelect />
           <span className={cx("save-state", dirty && "save-state--dirty")}>
             <i />
-            {dirty ? "Unsaved changes" : "All changes saved"}
+            {dirty ? t("Unsaved changes") : t("All changes saved")}
           </span>
           {config?.site?.publish === true && api.publication && typeof buildSite === "function" && (
             <button
@@ -2543,9 +2555,9 @@ export default function App({ PreviewComponent = null, buildSite }) {
               className="button button--secondary"
               onClick={publishSite}
               disabled={dirty || saving || publishing}
-              title={dirty ? "Save your changes before publishing" : undefined}
+              title={dirty ? t("Save your changes before publishing") : undefined}
             >
-              {publishing ? <><Spinner small /> Publishing site</> : "Publish site"}
+              {publishing ? <><Spinner small />{" " + t("Publishing site")}</> : t("Publish site")}
             </button>
           )}
           <div className="save-actions">
@@ -2553,12 +2565,12 @@ export default function App({ PreviewComponent = null, buildSite }) {
               type="button"
               className="button button--save"
               aria-keyshortcuts="Control+S Meta+S"
-              title="Save (Command/Ctrl+S)"
+              title={t("Save (Command/Ctrl+S)")}
               onClick={saveRecord}
               disabled={!record || !dirty || saving}
             >
               {saving ? <Spinner small /> : dirty ? <Save size={15} /> : <Check size={15} />}
-              {saving ? "Saving" : "Save"}
+              {saving ? t("Saving") : t("Save")}
             </button>
             {deployment?.supportsSkip && (
               <DeploymentControl
@@ -2576,16 +2588,16 @@ export default function App({ PreviewComponent = null, buildSite }) {
             title={
               adapterSession.authenticationRequired
                 ? adapterSession.authenticated
-                  ? `Sign out ${adapterSession.login || adapterSession.label}`
-                  : "Sign in with GitHub"
-                : adapterSession.label
+                  ? t("Sign out {0}", [adapterSession.login || accountLabel])
+                  : t("Sign in with GitHub")
+                : accountLabel
             }
             aria-label={
               adapterSession.authenticationRequired
                 ? adapterSession.authenticated
-                  ? `Sign out ${adapterSession.login || adapterSession.label}`
-                  : "Sign in with GitHub"
-                : adapterSession.label
+                  ? t("Sign out {0}", [adapterSession.login || accountLabel])
+                  : t("Sign in with GitHub")
+                : accountLabel
             }
             disabled={!adapterSession.authenticationRequired || authenticating}
             onClick={toggleAdapterSession}
@@ -2599,7 +2611,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
             ) : (
               <HardDrive size={15} />
             )}
-            <span>{adapterSession.label}</span>
+            <span>{accountLabel}</span>
           </button>
         </div>
       </header>
@@ -2654,13 +2666,13 @@ export default function App({ PreviewComponent = null, buildSite }) {
                 <small>{items.length}</small>
               </div>
             </div>
-            <div className="document-toolbar" aria-label="Document actions">
+            <div className="document-toolbar" aria-label={t("Document actions")}>
               <button
                 type="button"
                 title={
                   collectionCanCreate
-                    ? `New ${collection?.label_singular}`
-                    : `New ${collection?.label_singular} is disabled`
+                    ? t("New {0}", [collection?.label_singular])
+                    : t("New {0} is disabled", [collection?.label_singular])
                 }
                 disabled={!collectionCanCreate}
                 onClick={() => setInsertDialog("collection")}
@@ -2672,8 +2684,8 @@ export default function App({ PreviewComponent = null, buildSite }) {
                   type="button"
                   title={
                     record?.properties?.hidden
-                      ? "Show page"
-                      : "Hide page"
+                      ? t("Show page")
+                      : t("Hide page")
                   }
                   disabled={!record}
                   onClick={toggleDocumentVisibility}
@@ -2684,7 +2696,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               <span className="document-toolbar__separator" />
               <button
                 type="button"
-                title={`Duplicate selected ${collection?.label?.toLowerCase()}`}
+                title={t("Duplicate selected {0}", [collectionLabel])}
                 disabled={!selectedRecordIds.size || saving}
                 onClick={duplicateSelectedRecords}
               >
@@ -2692,7 +2704,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               </button>
               <button
                 type="button"
-                title={`Copy selected ${collection?.label?.toLowerCase()}`}
+                title={t("Copy selected {0}", [collectionLabel])}
                 disabled={!selectedRecordIds.size || clipboardBusy}
                 onClick={copySelectedRecords}
               >
@@ -2700,7 +2712,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               </button>
               <button
                 type="button"
-                title={`Paste copied ${collection?.label?.toLowerCase()}`}
+                title={t("Paste copied {0}", [collectionLabel])}
                 disabled={
                   !collectionPasteContext ||
                   dirty ||
@@ -2714,7 +2726,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               <button
                 type="button"
                 className="danger"
-                title={`Delete selected ${collection?.label?.toLowerCase()}`}
+                title={t("Delete selected {0}", [collectionLabel])}
                 disabled={!selectedRecordIds.size || saving}
                 onClick={requestDeleteSelectedRecords}
               >
@@ -2726,10 +2738,10 @@ export default function App({ PreviewComponent = null, buildSite }) {
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder={`Find ${collection?.label.toLowerCase()}…`}
+                placeholder={t("Find {0}…", [collectionLabel])}
               />
               {search && (
-                <button type="button" onClick={() => setSearch("")}>
+                <button type="button" aria-label={t("Clear search")} onClick={() => setSearch("")}>
                   <X size={13} />
                 </button>
               )}
@@ -2770,27 +2782,27 @@ export default function App({ PreviewComponent = null, buildSite }) {
 
           {!isSingleton && <ResizeHandle
             axis="y"
-            label="Resize collection and content trees"
+            label={t("Resize collection and content trees")}
             onResize={resizeTreeSplit}
           />}
 
           <section className="rail-section rail-section--structure">
             <div className="panel-heading">
               <div>
-                <span>Content structure</span>
+                <span>{t("Content structure")}</span>
               </div>
             </div>
-            <div className="document-toolbar content-toolbar" aria-label="Content node actions">
+            <div className="document-toolbar content-toolbar" aria-label={t("Content node actions")}>
               <button
                 type="button"
                 title={
                   selectedSlotTarget
                     ? selectedSlotCanInsert
-                      ? `Insert content into ${selectedSlotLabel}`
-                      : `${selectedSlotLabel} cannot accept more content`
+                      ? t("Insert content into {0}", [selectedSlotLabel])
+                      : t("{0} cannot accept more content", [selectedSlotLabel])
                     : selectedSlotCanInsert
-                      ? "Insert content"
-                      : "No content can be inserted here"
+                      ? t("Insert content")
+                      : t("No content can be inserted here")
                 }
                 disabled={!record || !selectedSlotCanInsert}
                 onClick={() => setInsertDialog("content")}
@@ -2800,7 +2812,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               {selectedNodeHasHidden && (
                 <button
                   type="button"
-                  title={selectedNode?.properties?.hidden ? "Show content" : "Hide content"}
+                  title={selectedNode?.properties?.hidden ? t("Show content") : t("Hide content")}
                   disabled={!selectedNode}
                   onClick={toggleSelectedVisibility}
                 >
@@ -2810,7 +2822,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               <span className="document-toolbar__separator" />
               <button
                 type="button"
-                title="Duplicate selected content"
+                title={t("Duplicate selected content")}
                 disabled={!canDeleteContentSelection}
                 hidden={isSingleton && selectedContentIds.has(record?.id)}
                 onClick={duplicateSelectedContent}
@@ -2819,7 +2831,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               </button>
               <button
                 type="button"
-                title="Copy selected content"
+                title={t("Copy selected content")}
                 disabled={!copyableContentNodes.length}
                 onClick={copySelectedContent}
               >
@@ -2827,7 +2839,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               </button>
               <button
                 type="button"
-                title="Paste copied content"
+                title={t("Paste copied content")}
                 disabled={!contentPasteDestination}
                 onClick={pasteCopiedContent}
               >
@@ -2836,7 +2848,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               {combinableSelection && (
                 <button
                   type="button"
-                  title={`Combine ${combinableSelection.nodes.length} ${combinableSelection.label} items into one`}
+                  title={t("Combine {0} {1} items into one", [combinableSelection.nodes.length, combinableSelection.label])}
                   disabled={saving}
                   onClick={combineSelectedContent}
                 >
@@ -2846,7 +2858,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               <button
                 type="button"
                 className="danger"
-                title="Delete selected content"
+                title={t("Delete selected content")}
                 disabled={!selectedContentIds.size || saving || (isSingleton && selectedContentIds.has(record?.id))}
                 hidden={isSingleton && selectedContentIds.has(record?.id)}
                 onClick={deleteTreeSelection}
@@ -2878,7 +2890,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
                   dragEnabled={!saving}
                 />
               ) : (
-                <EmptyState title="No item selected" />
+                <EmptyState title={t("No item selected")} />
               )}
             </div>
           </section>
@@ -2888,7 +2900,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
         {!isTableView && (
           <ResizeHandle
             axis="x"
-            label="Resize collection trees and preview"
+            label={t("Resize collection trees and preview")}
             onResize={resizeTreeLeft}
           />
         )}
@@ -2899,8 +2911,8 @@ export default function App({ PreviewComponent = null, buildSite }) {
           axis="x"
           label={
             isTableView
-              ? "Resize table and inspector"
-              : "Resize preview and inspector"
+              ? t("Resize table and inspector")
+              : t("Resize preview and inspector")
           }
           onResize={resizeInspector}
         />
@@ -2908,9 +2920,9 @@ export default function App({ PreviewComponent = null, buildSite }) {
         <aside className="right-rail">
           <div className="pane-heading">
             {selectedSlotTarget ? (
-              <strong className="inspector-selection-title">Slot</strong>
+              <strong className="inspector-selection-title">{t("Slot")}</strong>
             ) : multipleTreeSelection ? (
-              <strong className="inspector-selection-title">Selection</strong>
+              <strong className="inspector-selection-title">{t("Selection")}</strong>
             ) : (
               <div className="inspector-tabs">
                 {inspectorPanels.map((panel) => (
@@ -2927,14 +2939,14 @@ export default function App({ PreviewComponent = null, buildSite }) {
             )}
           </div>
           {selectedSlotTarget ? (
-            <EmptyState icon={Layers3} title={`${selectedSlotLabel} slot`}>
+            <EmptyState icon={Layers3} title={t("{0} slot", [selectedSlotLabel])}>
               {selectedSlotTarget.children.length}{" "}
-              {selectedSlotTarget.children.length === 1 ? "item" : "items"}.{" "}
+              {selectedSlotTarget.children.length === 1 ? t("item") : t("items")}.{" "}
               {selectedSlotCanInsert
-                ? "Use the + action to insert content into this slot."
+                ? t("Use the + action to insert content into this slot.")
                 : selectedSlotAtMaximum
-                  ? "This slot has reached its configured limit."
-                  : "No content types can be added to this slot."}
+                  ? t("This slot has reached its configured limit.")
+                  : t("No content types can be added to this slot.")}
             </EmptyState>
           ) : multipleTreeSelection ? (
             <MultiSelectionNotice
@@ -2977,8 +2989,8 @@ export default function App({ PreviewComponent = null, buildSite }) {
       {error && (
         <div className="error-banner">
           <CircleAlert size={16} />
-          <span>{error}</span>
-          <button type="button" onClick={() => setError("")}>
+          <span>{t(error)}</span>
+          <button type="button" aria-label={t("Dismiss error")} onClick={() => setError("")}>
             <X size={15} />
           </button>
         </div>
@@ -3014,7 +3026,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
       {confirmation && (confirmation.usagePlan ? (
         <ReferenceDeletionDialog
           {...confirmation}
-          config={config}
+          config={editorSchema}
           onCancel={() => setConfirmation(null)}
         />
       ) : (

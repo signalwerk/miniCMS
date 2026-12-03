@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import {
   Crosshair,
   Image,
@@ -149,9 +150,9 @@ function RegionRatioControl({ label, value, onChange }) {
   return (
     <div className="image-region-ratio">
       <label>
-        <span>Ratio</span>
+        <span>{t("Ratio")}</span>
         <select
-          aria-label={`${label} ratio lock`}
+          aria-label={t("{0} ratio lock", [label])}
           value={custom ? "custom" : value || ""}
           onChange={(event) => {
             const next = event.target.value;
@@ -166,19 +167,19 @@ function RegionRatioControl({ label, value, onChange }) {
             onChange(next);
           }}
         >
-          <option value="">Free</option>
+          <option value="">{t("Free")}</option>
           {IMAGE_REGION_RATIOS.map((ratio) => (
             <option key={ratio} value={ratio}>{ratio}</option>
           ))}
-          <option value="custom">Custom…</option>
+          <option value="custom">{t("Custom…")}</option>
         </select>
       </label>
       {custom && (
         <label>
-          <span>Custom ratio</span>
+          <span>{t("Custom ratio")}</span>
           <input
             ref={customInputRef}
-            aria-label={`${label} custom ratio`}
+            aria-label={t("{0} custom ratio", [label])}
             aria-invalid={invalid || undefined}
             placeholder="21:9"
             value={draft}
@@ -307,7 +308,7 @@ function AnnotatedImageField({
           return;
         }
         if (!imageInfoCoordinateSize(information)) {
-          throw new Error("The image information contains no dimensions.");
+          throw new Error(t("The image information contains no dimensions."));
         }
         setSourceInfo({
           source: assetKey,
@@ -681,7 +682,7 @@ function AnnotatedImageField({
             <button
               type="button"
               className="image-region__move"
-              aria-label={`Move ${region.label}`}
+              aria-label={t("Move {0}", [region.label])}
               title={region.label}
               onFocus={() => setSelection({ kind: "region", index })}
               onPointerDown={(event) =>
@@ -698,9 +699,9 @@ function AnnotatedImageField({
               <button
                 type="button"
                 className="image-region__rotate"
-                aria-label={`Rotate ${region.label}, ${rotation} degrees`}
+                aria-label={t("Rotate {0}, {1} degrees", [region.label, rotation])}
                 aria-describedby={rotationInstructionsId}
-                title={`Rotate ${region.label} (${rotation}°; Option/Alt: no snap while dragging, Shift: 45° snap)`}
+                title={t("Rotate {0} ({1}°; Option/Alt: no snap while dragging, Shift: 45° snap)", [region.label, rotation])}
                 onPointerDown={(event) =>
                   beginInteraction(event, {
                     kind: "region",
@@ -718,7 +719,7 @@ function AnnotatedImageField({
               <button
                 type="button"
                 className={`image-region__handle image-region__handle--${handle}`}
-                aria-label={`Resize ${region.label} from ${handleLabel}`}
+                aria-label={t("Resize {0} from {1}", [region.label, handleLabel])}
                 key={handle}
                 onPointerDown={(event) =>
                   beginInteraction(event, {
@@ -749,7 +750,7 @@ function AnnotatedImageField({
               "--x": `${(bounded.x / imageSize.width) * 100}%`,
               "--y": `${(bounded.y / imageSize.height) * 100}%`
             }}
-            aria-label={`Move ${point.label}`}
+            aria-label={t("Move {0}", [point.label])}
             title={`${point.label}: ${bounded.x}, ${bounded.y}`}
             onFocus={() => setSelection({ kind: "point", index })}
             onPointerDown={(event) =>
@@ -775,7 +776,7 @@ function AnnotatedImageField({
         <section>
           <div className="image-annotations__heading">
             <Maximize2 size={13} aria-hidden="true" />
-            <strong>Regions</strong>
+            <strong>{t("Regions")}</strong>
             <span>{image.regions.length}</span>
           </div>
           {image.regions.map((region, index) => (
@@ -793,7 +794,7 @@ function AnnotatedImageField({
             >
               <input
                 value={region.label}
-                aria-label={`Region ${index + 1} label`}
+                aria-label={t("Region {0} label", [index + 1])}
                 onChange={(event) =>
                   updateRegion(index, (current) => ({
                     ...current,
@@ -803,7 +804,7 @@ function AnnotatedImageField({
               />
               <button
                 type="button"
-                aria-label={`Delete ${region.label}`}
+                aria-label={t("Delete {0}", [region.label])}
                 onClick={() => removeAnnotation("region", index)}
               >
                 <Trash2 size={13} />
@@ -816,7 +817,7 @@ function AnnotatedImageField({
                   <label key={name}>
                     <span>{label}</span>
                     <RegionNumberInput
-                      label={`Region ${index + 1} ${name}`}
+                      label={t("Region {0} {1}", [index + 1, name])}
                       value={name === "rotation" ? normalizeImageRotation(region.rotation) : region[name]}
                       min={name === "width" || name === "height" ? 1 : undefined}
                       step={name === "rotation" ? "any" : 1}
@@ -833,7 +834,7 @@ function AnnotatedImageField({
                 ))}
               </div>
               <RegionRatioControl
-                label={`Region ${index + 1}`}
+                label={t("Region {0}", [index + 1])}
                 value={region.ratio || ""}
                 onChange={(ratio) => setRegionRatio(index, ratio)}
               />
@@ -845,7 +846,7 @@ function AnnotatedImageField({
         <section>
           <div className="image-annotations__heading">
             <Crosshair size={13} aria-hidden="true" />
-            <strong>Points</strong>
+            <strong>{t("Points")}</strong>
             <span>{image.points.length}</span>
           </div>
           {image.points.map((point, index) => (
@@ -861,7 +862,7 @@ function AnnotatedImageField({
             >
               <input
                 value={point.label}
-                aria-label={`Point ${index + 1} label`}
+                aria-label={t("Point {0} label", [index + 1])}
                 onChange={(event) =>
                   updatePoint(index, (current) => ({
                     ...current,
@@ -872,7 +873,7 @@ function AnnotatedImageField({
               <code>{point.x}, {point.y}</code>
               <button
                 type="button"
-                aria-label={`Delete ${point.label}`}
+                aria-label={t("Delete {0}", [point.label])}
                 onClick={() => removeAnnotation("point", index)}
               >
                 <Trash2 size={13} />
@@ -884,7 +885,7 @@ function AnnotatedImageField({
       {!image.regions.length && !image.points.length && (
         <div className="image-annotations__empty">
           <Crosshair size={18} aria-hidden="true" />
-          <span>No regions or points</span>
+          <span>{t("No regions or points")}</span>
         </div>
       )}
     </div>
@@ -909,22 +910,20 @@ function AnnotatedImageField({
         aria-labelledby={dialogTitleId}
       >
         <p id={rotationInstructionsId} className="visually-hidden">
-          Region rotation uses one-degree steps. Hold Option or Alt while
-          dragging to disable snapping, or Shift to snap to 45-degree steps.
-          With arrow keys, Option or Alt adjusts rotation by 0.1 degrees.
+          {t("Region rotation uses one-degree steps. Hold Option or Alt while dragging to disable snapping, or Shift to snap to 45-degree steps. With arrow keys, Option or Alt adjusts rotation by 0.1 degrees.")}
         </p>
         <div className="dialog__top">
           <span className="dialog__icon">
             <Maximize2 size={18} aria-hidden="true" />
           </span>
           <div>
-            <h2 id={dialogTitleId}>Regions &amp; points</h2>
+            <h2 id={dialogTitleId}>{t("Regions & points")}</h2>
             <p>{imageSize ? `${imageSize.width} × ${imageSize.height} px` : imageFilename(image)}</p>
           </div>
           <button
             ref={closeButtonRef}
             type="button"
-            aria-label="Close image annotations"
+            aria-label={t("Close image annotations")}
             onClick={closeEditor}
           >
             <X size={18} />
@@ -939,7 +938,7 @@ function AnnotatedImageField({
             onClick={addRegion}
           >
             <Maximize2 size={14} />
-            Add region
+            {t("Add region")}
           </button>
           <button
             type="button"
@@ -948,7 +947,7 @@ function AnnotatedImageField({
             onClick={addPoint}
           >
             <Plus size={14} />
-            Add point
+            {t("Add point")}
           </button>
         </div>
 
@@ -967,7 +966,7 @@ function AnnotatedImageField({
             className="button"
             onClick={closeEditor}
           >
-            Done
+            {t("Done")}
           </button>
         </div>
       </div>
@@ -988,14 +987,14 @@ function AnnotatedImageField({
       {...mediaUpload.dropProps}
     >
       {mediaUpload.dragging && (
-        <span className="media-upload-drop-hint">Drop image to upload</span>
+        <span className="media-upload-drop-hint">{t("Drop image to upload")}</span>
       )}
       <div className="image-field__stage">
         {asset ? (
           <button
             type="button"
             className="image-field__preview-button"
-            aria-label="Edit image regions and points"
+            aria-label={t("Edit image regions and points")}
             onClick={() => setEditorOpen(true)}
           >
             <img
@@ -1031,22 +1030,22 @@ function AnnotatedImageField({
           <button
             type="button"
             className="image-field__empty"
-            aria-label="Upload image"
+            aria-label={t("Upload image")}
             disabled={mediaUpload.uploading}
             onClick={() => mediaUpload.inputRef.current?.click()}
           >
             <Image size={20} aria-hidden="true" />
-            <span>No image uploaded</span>
+            <span>{t("No image uploaded")}</span>
           </button>
         )}
       </div>
 
       {asset && image.regions.length > 0 && (
         <label className="image-field__default-region" htmlFor={`${id}-default-region`}>
-          <span>Default region</span>
+          <span>{t("Default region")}</span>
           <select
             id={`${id}-default-region`}
-            aria-label="Default region"
+            aria-label={t("Default region")}
             value={defaultRegionIndex < 0 ? "" : String(defaultRegionIndex)}
             onChange={event => {
               const index = event.target.value;
@@ -1056,7 +1055,7 @@ function AnnotatedImageField({
               });
             }}
           >
-            <option value="">Full image</option>
+            <option value="">{t("Full image")}</option>
             {image.regions.map((region, index) => <option key={region.id || index} value={String(index)}>{region.label}</option>)}
           </select>
         </label>
@@ -1069,7 +1068,7 @@ function AnnotatedImageField({
           onClick={() => mediaUpload.inputRef.current?.click()}
         >
           {mediaUpload.uploading ? <Spinner small /> : <Upload size={14} />}
-          {asset ? "Replace" : "Upload image"}
+          {asset ? t("Replace") : t("Upload image")}
         </button>
         {asset && (
           <button
@@ -1079,7 +1078,7 @@ function AnnotatedImageField({
             onClick={() => setEditorOpen(true)}
           >
             <Maximize2 size={14} />
-            Regions &amp; points
+            {t("Regions & points")}
             {annotationCount > 0 && <span>{annotationCount}</span>}
           </button>
         )}
@@ -1090,7 +1089,7 @@ function AnnotatedImageField({
             disabled={mediaUpload.uploading}
             onClick={() => replaceValue("")}
           >
-            Clear
+            {t("Clear")}
           </button>
         )}
       </div>
@@ -1108,7 +1107,7 @@ function AnnotatedImageField({
         {...mediaUpload.inputProps}
       />
       {displayedError && (
-        <small className="field-error" role="alert">{displayedError}</small>
+        <small className="field-error" role="alert">{t(displayedError)}</small>
       )}
       {mediaUpload.duplicateDialog}
 

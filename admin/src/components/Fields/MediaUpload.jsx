@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import { Copy, FileCheck2, Files, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -82,33 +83,32 @@ function DuplicateMediaDialog({ duplicate, onCancel, onChoose }) {
             <Files size={18} aria-hidden="true" />
           </span>
           <div>
-            <h2 id={titleId}>This file is already uploaded</h2>
+            <h2 id={titleId}>{t("This file is already uploaded")}</h2>
             <p>
-              The content matches “{existing.filename}”. Choose the existing
-              file or store another named copy.
+              {t("The content matches “")}{existing.filename}{t("”. Choose the existing file or store another named copy.")}
             </p>
           </div>
-          <button ref={closeRef} type="button" aria-label="Cancel" onClick={onCancel}>
+          <button ref={closeRef} type="button" aria-label={t("Cancel")} onClick={onCancel}>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
         <div className="media-duplicate-dialog__files">
-          <span><FileCheck2 size={15} />Use existing: <strong>{existing.filename}</strong></span>
-          <span><Copy size={15} />New copy: <strong>{copy?.filename || duplicate.file.name}</strong></span>
+          <span><FileCheck2 size={15} />{t("Use existing:") + " "}<strong>{existing.filename}</strong></span>
+          <span><Copy size={15} />{t("New copy:") + " "}<strong>{copy?.filename || duplicate.file.name}</strong></span>
         </div>
         <div className="dialog__footer">
           <button type="button" className="button button--secondary" onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button
             type="button"
             className="button button--secondary"
             onClick={() => onChoose("copy")}
           >
-            Upload another copy
+            {t("Upload another copy")}
           </button>
           <button type="button" className="button" onClick={() => onChoose("reuse")}>
-            Use existing
+            {t("Use existing")}
           </button>
         </div>
       </div>
@@ -155,7 +155,7 @@ function useMediaUpload({
       setDuplicate(null);
       onUploaded(result);
     } catch (uploadError) {
-      setError(uploadError.message || "The file could not be uploaded.");
+      setError(uploadError.message || t("The file could not be uploaded."));
     } finally {
       setUploading(false);
     }
@@ -197,7 +197,7 @@ function useMediaUpload({
       if (uploading) return;
       const files = [...(event.dataTransfer?.files ?? [])];
       if (files.length !== 1) {
-        setError("Drop exactly one file into this field.");
+        setError(t("Drop exactly one file into this field."));
         return;
       }
       uploadFile(files[0]);

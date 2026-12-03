@@ -1,4 +1,5 @@
 import { typeField, typeFields } from "./editor.js";
+import { languageState, t } from "../i18n/messages.js";
 import { imageFilename } from "./image.js";
 import {
   hasReferenceValue,
@@ -39,8 +40,8 @@ function relationDisplayValue(value, field, presentation) {
   if (!references.length) return "—";
 
   const missingLabel = field.widget === "tags"
-    ? "Missing tag"
-    : "Missing reference";
+    ? t("Missing tag")
+    : t("Missing reference");
   return references
     .map((reference) => {
       const option = presentation.options.get(relationValueKey(reference));
@@ -70,16 +71,17 @@ function displayValue(value, field, relationPresentation) {
     return hasReferenceValue(reference) ? String(reference) : "—";
   }
   if (field.widget === "url") return resolvedUrlLabel(value);
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "boolean") return value ? t("Yes") : t("No");
   if (field.widget === "image") {
     return imageFilename(value) || "—";
   }
   if (field.display === "date" || field.widget === "datetime") {
     const date = new Date(value);
     if (!Number.isNaN(date.getTime())) {
+      const { language } = languageState();
       return field.display === "datetime"
-        ? date.toLocaleString()
-        : date.toLocaleDateString();
+        ? date.toLocaleString(language)
+        : date.toLocaleDateString(language);
     }
   }
   if (field.widget === "select") {
@@ -138,6 +140,7 @@ function detailField(type, reference) {
           system: true,
           mode: "read",
           ...systemField,
+          label: t(systemField.label),
           ...configuration
         }
       : null;
@@ -172,13 +175,13 @@ function panelsFor(type, includeInfo = false) {
     panels = [
       {
         name: "inspector",
-        label: "Inspector",
+        label: t("Inspector"),
         groups: {}
       }
     ];
   }
   if (includeInfo && !panels.some((panel) => panel.name === "info")) {
-    panels.push({ name: "info", label: "Info", groups: {} });
+    panels.push({ name: "info", label: t("Info"), groups: {} });
   }
   return panels;
 }
@@ -208,7 +211,7 @@ function groupsForPanel(
     groups = [
       {
         name: "properties",
-        label: "Properties",
+        label: t("Properties"),
         fields: typeFields(type)
           .filter((field) => fieldIsVisible(field, properties))
           .map((field) => ({
@@ -229,9 +232,9 @@ function groupsForPanel(
     if (missingSystemFields.length) {
       groups.push({
         name: "stored_file",
-        label: "Stored file",
+        label: t("Stored file"),
         icon: "file-text",
-        description: "Repository-relative collection record location.",
+        description: t("Repository-relative collection record location."),
         fields: missingSystemFields.map((name) => detailField(type, name))
       });
     }

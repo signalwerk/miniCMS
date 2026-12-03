@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import { ExternalLink, FileText, LoaderCircle } from "lucide-react";
 import { useRef } from "react";
 import "./Common.scss";
@@ -198,9 +199,9 @@ function MultiSelectionNotice({ count, label, icon: Icon }) {
         <Icon size={20} />
       </span>
       <strong>
-        {count} {label} selected
+        {count} {label}{" " + t("selected")}
       </strong>
-      <p>Select a single item to edit its properties.</p>
+      <p>{t("Select a single item to edit its properties.")}</p>
     </div>
   );
 }

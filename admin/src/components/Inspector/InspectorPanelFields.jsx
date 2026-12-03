@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import {
   ChevronDown,
   ChevronRight,
@@ -149,8 +150,8 @@ function InspectorPanelFields({
                       <button
                         type="button"
                         className="detail-value__action"
-                        title="Regenerate filename from configuration"
-                        aria-label="Regenerate filename from the configured slug"
+                        title={t("Regenerate filename from configuration")}
+                        aria-label={t("Regenerate filename from the configured slug")}
                         disabled={renameDisabled}
                         onClick={onRenameFile}
                       >
@@ -168,8 +169,8 @@ function InspectorPanelFields({
       ))}
 
       {!groups.length && (
-        <EmptyState icon={Settings2} title="No fields configured">
-          Assign fields to a group in this panel in cms.config.yml.
+        <EmptyState icon={Settings2} title={t("No fields configured")}>
+          {t("Assign fields to a group in this panel in cms.config.yml.")}
         </EmptyState>
       )}
     </div>

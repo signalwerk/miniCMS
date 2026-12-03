@@ -1,3 +1,4 @@
+import { sentenceLabel, t } from "../../i18n/messages.js";
 import { ImageListField } from "./ImageListField.jsx";
 import {
   Check,
@@ -164,7 +165,7 @@ function UrlField({ id, field, value, collections, onChange }) {
       .catch((error) => {
         if (!cancelled && pickerLoadVersion.current === loadVersion) {
           setPickerError(
-            error?.message || "The linked collection could not be loaded."
+            error?.message || t("The linked collection could not be loaded.")
           );
         }
       })
@@ -253,8 +254,8 @@ function UrlField({ id, field, value, collections, onChange }) {
               type="button"
               className="url-field__action configured-url-field__clear"
               disabled={field.readonly === true}
-              aria-label="Clear stored content link"
-              title="Clear stored content link"
+              aria-label={t("Clear stored content link")}
+              title={t("Clear stored content link")}
               onClick={() => onChange("")}
             >
               <X size={14} aria-hidden="true" />
@@ -269,14 +270,14 @@ function UrlField({ id, field, value, collections, onChange }) {
               <strong>
                 {parsedLink
                   ? contentLabel || resolvedUrlLabel(value, selectedCollection)
-                  : "No content selected"}
+                  : t("No content selected")}
               </strong>
               <small>
                 {parsedLink
-                  ? selectedCollection?.label || "Unavailable collection"
+                  ? selectedCollection?.label || t("Unavailable collection")
                   : rawValue
-                    ? "Web link retained until content is selected"
-                  : "Choose an item from an allowed collection"}
+                    ? t("Web link retained until content is selected")
+                  : t("Choose an item from an allowed collection")}
               </small>
             </span>
           </span>
@@ -286,7 +287,7 @@ function UrlField({ id, field, value, collections, onChange }) {
               disabled={field.readonly === true}
               onClick={openPicker}
             >
-              {parsedLink ? "Change" : "Choose content"}
+              {parsedLink ? t("Change") : t("Choose content")}
             </button>
             {rawValue && (
               <button
@@ -294,7 +295,7 @@ function UrlField({ id, field, value, collections, onChange }) {
                 disabled={field.readonly === true}
                 onClick={() => onChange("")}
               >
-                Clear
+                {t("Clear")}
               </button>
             )}
           </span>
@@ -389,7 +390,7 @@ function ReferenceField({
   const ReferenceIcon = iconFor(targetCollection?.icon, FilesIcon);
   const singularLabel =
     targetCollection?.label_singular?.toLowerCase() || "item";
-  const pluralLabel = targetCollection?.label?.toLowerCase() || "items";
+  const pluralLabel = sentenceLabel(targetCollection?.label || t("items"));
   const dialogId = useId();
   const backdropRef = useRef(null);
   const dialogRef = useRef(null);
@@ -633,7 +634,7 @@ function ReferenceField({
       }
     } catch (createError) {
       setCreateError(
-        createError?.message || "The referenced item could not be created."
+        createError?.message || t("The referenced item could not be created.")
       );
     } finally {
       setCreating(false);
@@ -650,7 +651,7 @@ function ReferenceField({
       annotationValueRef.current = original;
       setAnnotationEditor({ record, original, target: annotationTarget });
     } catch (loadError) {
-      setAnnotationError(loadError?.message || "The image could not be loaded.");
+      setAnnotationError(loadError?.message || t("The image could not be loaded."));
     } finally {
       setAnnotationBusy(false);
     }
@@ -680,7 +681,7 @@ function ReferenceField({
       );
     } catch (saveError) {
       setAnnotationError(
-        saveError?.message || "The image regions and points could not be saved."
+        saveError?.message || t("The image regions and points could not be saved.")
       );
     } finally {
       setAnnotationBusy(false);
@@ -711,7 +712,7 @@ function ReferenceField({
     return (
       <div className="inline-error">
         <CircleAlert size={15} />
-        Collection “{field.collection}” does not exist.
+        {t("Collection “")}{field.collection}{t("” does not exist.")}
       </div>
     );
   }
@@ -736,13 +737,13 @@ function ReferenceField({
               ) : (
                 <div className="reference-field__missing">
                   <CircleAlert size={15} />
-                  Missing reference <code>{String(ref)}</code>
+                  {t("Missing reference") + " "}<code>{String(ref)}</code>
                 </div>
               )}
               <button
                 type="button"
                 className="reference-field__remove"
-                aria-label={`Remove ${option?.label || String(ref)}`}
+                aria-label={t("Remove {0}", [option?.label || String(ref)])}
                 onClick={() =>
                   onChange(referenceValuesAfterToggle(value, ref))
                 }
@@ -753,7 +754,7 @@ function ReferenceField({
           ))}
         </div>
       ) : multiple ? (
-        <div className="reference-field__empty">No {pluralLabel} selected</div>
+        <div className="reference-field__empty">{t("No") + " "}{pluralLabel}{" " + t("selected")}</div>
       ) : selected ? (
         <ReferenceCard
           item={selected}
@@ -765,10 +766,10 @@ function ReferenceField({
       ) : hasReference ? (
         <div className="reference-field__missing">
           <CircleAlert size={15} />
-          Missing reference <code>{String(reference.ref)}</code>
+          {t("Missing reference") + " "}<code>{String(reference.ref)}</code>
         </div>
       ) : (
-        <div className="reference-field__empty">No {singularLabel} selected</div>
+        <div className="reference-field__empty">{t("No") + " "}{singularLabel}{" " + t("selected")}</div>
       )}
       {!multiple && selected && selectionDefinitions.length > 0 && (
         <div className="reference-field__selections">
@@ -783,7 +784,7 @@ function ReferenceField({
               <span key={definition.name}>
                 <strong>{definition.label || definition.name}</strong>
                 <small className={cx(selectedValue && !option && "is-missing")}>
-                  {option?.label || (selectedValue ? "Missing annotation" : "None")}
+                  {option?.label || (selectedValue ? t("Missing annotation") : t("None"))}
                 </small>
               </span>
             );
@@ -798,10 +799,10 @@ function ReferenceField({
         >
           <Search size={14} />
           {multiple
-            ? `Choose ${pluralLabel}`
+            ? t("Choose {0}", [pluralLabel])
             : hasReference
-              ? `Change ${singularLabel}`
-              : `Choose ${singularLabel}`}
+              ? t("Change {0}", [singularLabel])
+              : t("Choose {0}", [singularLabel])}
         </button>
         {!multiple && selected && selectionDefinitions.length > 0 && (
           <button
@@ -810,7 +811,7 @@ function ReferenceField({
             onClick={() => setSelectionsOpen(true)}
           >
             <SlidersHorizontal size={14} />
-            Configure selections
+            {t("Configure selections")}
           </button>
         )}
         {hasReference && (
@@ -819,15 +820,15 @@ function ReferenceField({
             className="button button--secondary"
             onClick={() => onChange(multiple ? [] : "")}
           >
-            {multiple ? "Clear all" : "Clear"}
+            {multiple ? t("Clear all") : t("Clear")}
           </button>
         )}
       </div>
       {!open && listError && (
-        <small className="field-error">{listError}</small>
+        <small className="field-error">{t(listError)}</small>
       )}
       {annotationError && !selectionsOpen && (
-        <small className="field-error" role="alert">{annotationError}</small>
+        <small className="field-error" role="alert">{t(annotationError)}</small>
       )}
       {annotationEditor && (
         <AnnotatedImageField
@@ -894,19 +895,19 @@ function ReferenceField({
               </span>
               <div>
                 <h2 id={`${dialogId}-title`}>
-                  Reference {multiple
+                  {t("Reference") + " "}{multiple
                     ? targetCollection.label
                     : targetCollection.label_singular}
                 </h2>
                 <p>
                   {multiple
-                    ? `Select existing ${pluralLabel} or create a new ${singularLabel}.`
-                    : `Select an existing ${singularLabel} or create a new one.`}
+                    ? t("Select existing {0} or create a new {1}.", [pluralLabel, singularLabel])
+                    : t("Select an existing {0} or create a new one.", [singularLabel])}
                 </p>
               </div>
               <button
                 type="button"
-                aria-label="Close reference dialog"
+                aria-label={t("Close reference dialog")}
                 disabled={creating}
                 onClick={closePicker}
               >
@@ -916,7 +917,7 @@ function ReferenceField({
             <div
               className="reference-dialog__tabs"
               role="tablist"
-              aria-label="Reference item action"
+              aria-label={t("Reference item action")}
             >
               <button
                 type="button"
@@ -931,7 +932,7 @@ function ReferenceField({
                 onKeyDown={(event) => handleDialogTabKey(event, "select")}
               >
                 <Search size={14} />
-                Select
+                {t("Select")}
               </button>
               <button
                 type="button"
@@ -944,16 +945,16 @@ function ReferenceField({
                 disabled={!canOpenCreate || creating}
                 title={
                   creationBlocked
-                    ? "Creation is unavailable inside this nested reference."
+                    ? t("Creation is unavailable inside this nested reference.")
                     : creation
                       ? undefined
-                      : "This referenced collection cannot create its primary type."
+                      : t("This referenced collection cannot create its primary type.")
                 }
                 onClick={showCreateTab}
                 onKeyDown={(event) => handleDialogTabKey(event, "create")}
               >
                 <Plus size={14} />
-                Create
+                {t("Create")}
               </button>
             </div>
 
@@ -971,12 +972,12 @@ function ReferenceField({
                     value={search}
                     disabled={creating}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder={`Search ${targetCollection.label.toLowerCase()}…`}
+                    placeholder={t("Search {0}…", [sentenceLabel(targetCollection.label || targetCollection.name)])}
                   />
                   {search && (
                     <button
                       type="button"
-                      aria-label="Clear search"
+                      aria-label={t("Clear search")}
                       disabled={creating}
                       onClick={() => setSearch("")}
                     >
@@ -988,7 +989,7 @@ function ReferenceField({
                   {listError && (
                     <div className="reference-dialog__error" role="alert">
                       <CircleAlert size={15} />
-                      <span>{listError}</span>
+                      <span>{t(listError)}</span>
                     </div>
                   )}
                   {visibleOptions.map((option) => {
@@ -1020,7 +1021,7 @@ function ReferenceField({
                   {!loading && !visibleOptions.length && !listError && (
                     <EmptyState
                       icon={ReferenceIcon}
-                      title={`No matching ${targetCollection.label.toLowerCase()}`}
+                      title={t("No matching {0}", [sentenceLabel(targetCollection.label || targetCollection.name)])}
                     />
                   )}
                   {loading && (
@@ -1039,7 +1040,7 @@ function ReferenceField({
                   className="button button--primary"
                   onClick={closePicker}
                 >
-                  Done
+                  {t("Done")}
                 </button>
               </div>
             )}
@@ -1053,7 +1054,7 @@ function ReferenceField({
               >
                 <section
                   className="reference-dialog__inspector"
-                  aria-label={`New ${targetCollection.label_singular} inspector`}
+                  aria-label={t("New {0} inspector", [targetCollection.label_singular])}
                 >
                   <div className="reference-dialog__inspector-identity">
                     <span className="reference-dialog__inspector-icon">
@@ -1061,11 +1062,11 @@ function ReferenceField({
                     </span>
                     <span>
                       <strong>{creation.type.label || creation.typeName}</strong>
-                      <small>New {singularLabel}</small>
+                      <small>{t("New") + " "}{singularLabel}</small>
                     </span>
                   </div>
                   <div className="reference-dialog__inspector-heading">
-                    Inspector
+                    {t("Inspector")}
                   </div>
                   <div className="reference-dialog__inspector-fields">
                     {(createError || listError) && (
@@ -1103,7 +1104,7 @@ function ReferenceField({
                       />
                     ))}
                     {!creationFields.length && (
-                      <EmptyState title="No fields configured" />
+                      <EmptyState title={t("No fields configured")} />
                     )}
                   </div>
                 </section>
@@ -1118,7 +1119,7 @@ function ReferenceField({
                   disabled={creating}
                   onClick={closePicker}
                 >
-                  Cancel
+                  {t("Cancel")}
                 </button>
                 <button
                   type="button"
@@ -1131,7 +1132,7 @@ function ReferenceField({
                   }
                   onClick={() => void storeReference()}
                 >
-                  {creating ? "Creating…" : "Create and select"}
+                  {creating ? t("Creating…") : t("Create and select")}
                 </button>
               </div>
             )}
@@ -1185,7 +1186,7 @@ function Field({
         <select {...common}>
           {(resolvedValue === "" || field.required !== true) && (
             <option value="" disabled={field.required === true}>
-              {field.required === true ? "Select…" : "None"}
+              {field.required === true ? t("Select…") : t("None")}
             </option>
           )}
           {(field.options ?? []).map((option) => {
@@ -1243,7 +1244,7 @@ function Field({
           type="text"
           readOnly={field.readonly !== false}
           spellCheck="false"
-          placeholder="Generated ID"
+          placeholder={t("Generated ID")}
         />
         <span>ID</span>
       </div>
@@ -1350,8 +1351,8 @@ function Field({
           type="button"
           className="url-field__action slug-field__action"
           disabled={field.readonly === true}
-          aria-label={`Regenerate ${field.label || field.name} from its slug pattern`}
-          title="Regenerate from slug pattern"
+          aria-label={t("Regenerate {0} from its slug pattern", [field.label || field.name])}
+          title={t("Regenerate from slug pattern")}
           onClick={() => onChange(
             renderSlugWidgetTemplate(field.template, properties)
           )}
@@ -1376,7 +1377,7 @@ function Field({
         >
           {field.label || field.name}
         </label>
-        {field.required !== true && <span>Optional</span>}
+        {field.required !== true && <span>{t("Optional")}</span>}
       </div>
       {control}
       {field.hint && field.widget !== "string" && <small>{field.hint}</small>}

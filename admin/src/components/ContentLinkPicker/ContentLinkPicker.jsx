@@ -1,3 +1,4 @@
+import { sentenceLabel, t } from "../../i18n/messages.js";
 import { FileSymlink, Link2, Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -11,12 +12,12 @@ import "./ContentLinkPicker.scss";
 
 function LinkTypeTabs({ mode, contentEnabled, onChange }) {
   const items = [
-    { value: "web", label: "Web link", icon: <Link2 size={14} /> }
+    { value: "web", label: t("Web link"), icon: <Link2 size={14} /> }
   ];
   if (contentEnabled) {
     items.push({
       value: "content",
-      label: "Content link",
+      label: t("Content link"),
       icon: <FileSymlink size={14} />
     });
   }
@@ -24,7 +25,7 @@ function LinkTypeTabs({ mode, contentEnabled, onChange }) {
     <ChoiceTabs
       items={items}
       value={mode}
-      label="Link type"
+      label={t("Link type")}
       onChange={onChange}
     />
   );
@@ -117,12 +118,12 @@ function ContentLinkPicker({
             <FileSymlink size={17} />
           </span>
           <div>
-            <h2 id={titleId}>Choose content link</h2>
-            <p>Choose an item. The stored link remains stable when it moves.</p>
+            <h2 id={titleId}>{t("Choose content link")}</h2>
+            <p>{t("Choose an item. The stored link remains stable when it moves.")}</p>
           </div>
           <button
             type="button"
-            aria-label="Close content link picker"
+            aria-label={t("Close content link picker")}
             onClick={onCancel}
           >
             <X size={17} />
@@ -132,7 +133,7 @@ function ContentLinkPicker({
         <div className="content-link-picker__controls">
           {collections.length > 1 && (
             <div className="content-link-picker__collection">
-              <label htmlFor={collectionId}>Collection</label>
+              <label htmlFor={collectionId}>{t("Collection")}</label>
               <select
                 id={collectionId}
                 value={selectedCollectionName}
@@ -152,14 +153,14 @@ function ContentLinkPicker({
           <div className="content-link-picker__search">
             <Search size={15} aria-hidden="true" />
             <label className="visually-hidden" htmlFor={`${titleId}-search`}>
-              Search {selectedCollection?.label || "content"}
+              {t("Search") + " "}{selectedCollection?.label || t("content")}
             </label>
             <input
               ref={searchRef}
               id={`${titleId}-search`}
               type="search"
               value={search}
-              placeholder={`Search ${String(selectedCollection?.label || "items").toLocaleLowerCase()}…`}
+              placeholder={t("Search {0}…", [sentenceLabel(selectedCollection?.label || t("items"))])}
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
@@ -168,15 +169,15 @@ function ContentLinkPicker({
         <div className="content-link-picker__results">
           {listError ? (
             <p className="content-link-picker__message" role="alert">
-              {listError}
+              {t(listError)}
             </p>
           ) : loading ? (
             <p className="content-link-picker__message" role="status">
-              Loading…
+              {t("Loading…")}
             </p>
           ) : visibleItems.length ? (
             <>
-              <ul aria-label={selectedCollection?.label || "Content"}>
+              <ul aria-label={selectedCollection?.label || t("Content")}>
                 {visibleItems.map((item) => (
                   <li key={`${item.recordId}-${item.value}`}>
                     <button type="button" onClick={() => onChoose(item)}>
@@ -190,14 +191,13 @@ function ContentLinkPicker({
               </ul>
               {results.limited && (
                 <p className="content-link-picker__limit" role="status">
-                  Showing the first 100 of {results.total} matches. Refine your
-                  search to narrow the list.
+                  {t("Showing the first 100 of") + " "}{results.total}{" " + t("matches. Refine your search to narrow the list.")}
                 </p>
               )}
             </>
           ) : (
             <p className="content-link-picker__message" role="status">
-              No matching {singularLabel.toLocaleLowerCase()}.
+              {t("No matching") + " "}{singularLabel.toLocaleLowerCase()}.
             </p>
           )}
         </div>

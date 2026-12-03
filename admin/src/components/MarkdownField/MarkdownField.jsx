@@ -1,10 +1,12 @@
+import { sentenceLabel, t } from "../../i18n/messages.js";
+import { useInterfaceLanguage } from "../../i18n/LanguageSelect.jsx";
 import { isTableCellSelection } from "@blocknote/core";
 import {
   filterSuggestionItems,
   FormattingToolbarExtension,
   ShowSelectionExtension
 } from "@blocknote/core/extensions";
-import { en } from "@blocknote/core/locales";
+import { de, en } from "@blocknote/core/locales";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/mantine/style.css";
 import {
@@ -119,7 +121,7 @@ function preventInternalLinkNavigation(event) {
 function DeleteOnlyDragHandleMenu() {
   return (
     <DragHandleMenu>
-      <RemoveBlockItem>Delete</RemoveBlockItem>
+      <RemoveBlockItem>{t("Delete")}</RemoveBlockItem>
     </DragHandleMenu>
   );
 }
@@ -129,7 +131,7 @@ function ReplaceInlineReferenceButton({ onClick }) {
   if (!Components) return null;
   return (
     <Components.LinkToolbar.Button
-      label="Replace reference"
+      label={t("Replace reference")}
       mainTooltip="Replace reference"
       icon={<Link2 size={14} />}
       onClick={onClick}
@@ -223,7 +225,7 @@ function UnifiedCreateLinkButton({ contentEnabled, onContentLink }) {
       <Components.Generic.Popover.Trigger>
         <Components.FormattingToolbar.Button
           className="bn-button"
-          label="Link"
+          label={t("Link")}
           mainTooltip="Link"
           icon={<Link2 size={14} />}
           onClick={() => setOpen((current) => !current)}
@@ -248,7 +250,7 @@ function UnifiedCreateLinkButton({ contentEnabled, onContentLink }) {
           />
         ) : (
           <div className="markdown-link-editor__content">
-            <p>Choose a configured content item. Its stable ID is stored.</p>
+            <p>{t("Choose a configured content item. Its stable ID is stored.")}</p>
             <button
               type="button"
               onClick={() => {
@@ -256,7 +258,7 @@ function UnifiedCreateLinkButton({ contentEnabled, onContentLink }) {
                 onContentLink(state.text);
               }}
             >
-              <FileSymlink size={14} /> Choose content…
+              <FileSymlink size={14} />{" " + t("Choose content…")}
             </button>
           </div>
         )}
@@ -320,7 +322,7 @@ function UnifiedEditLinkButton({
           />
         ) : (
           <div className="markdown-link-editor__content">
-            <p>Replace this web link with a stable content link.</p>
+            <p>{t("Replace this web link with a stable content link.")}</p>
             <button
               type="button"
               onClick={() => {
@@ -329,7 +331,7 @@ function UnifiedEditLinkButton({
                 onContentLink(range.from, text);
               }}
             >
-              <FileSymlink size={14} /> Choose content…
+              <FileSymlink size={14} />{" " + t("Choose content…")}
             </button>
           </div>
         )}
@@ -364,7 +366,7 @@ function InlineReferenceDialog({
   const visibleItems = normalizedSearch
     ? items.filter((item) => item.searchText.includes(normalizedSearch))
     : items;
-  const singularLabel = collection?.label_singular || "item";
+  const singularLabel = collection?.label_singular || t("item");
   const creationEnabled = Boolean(creation);
 
   useEffect(() => {
@@ -478,12 +480,12 @@ function InlineReferenceDialog({
             <Link2 size={17} />
           </span>
           <div>
-            <h2 id={titleId}>Insert {singularLabel.toLocaleLowerCase()}</h2>
-            <p>{collection?.label || "Referenced content"}</p>
+            <h2 id={titleId}>{t("Insert") + " "}{sentenceLabel(singularLabel)}</h2>
+            <p>{collection?.label || t("Referenced content")}</p>
           </div>
           <button
             type="button"
-            aria-label="Close reference picker"
+            aria-label={t("Close reference picker")}
             disabled={creating}
             onClick={onCancel}
           >
@@ -494,7 +496,7 @@ function InlineReferenceDialog({
         <div
           className="markdown-reference-dialog__tabs"
           role="tablist"
-          aria-label="Reference item action"
+          aria-label={t("Reference item action")}
         >
           {["select", "create"].map((tab) => {
             const selected = activeTab === tab;
@@ -513,7 +515,7 @@ function InlineReferenceDialog({
                 onClick={() => selectTab(tab)}
                 onKeyDown={(event) => handleTabKey(event, tab)}
               >
-                {tab === "select" ? "Select" : "Create"}
+                {tab === "select" ? t("Select") : t("Create")}
               </button>
             );
           })}
@@ -529,28 +531,28 @@ function InlineReferenceDialog({
             <div className="markdown-reference-dialog__search">
               <Search size={15} aria-hidden="true" />
               <label className="visually-hidden" htmlFor={`${titleId}-search`}>
-                Search {collection?.label || "referenced content"}
+                {t("Search") + " "}{collection?.label || t("referenced content")}
               </label>
               <input
                 ref={searchRef}
                 id={`${titleId}-search`}
                 type="search"
                 value={search}
-                placeholder={`Search ${String(collection?.label || "items").toLocaleLowerCase()}…`}
+                placeholder={t("Search {0}…", [sentenceLabel(collection?.label || t("items"))])}
                 onChange={(event) => setSearch(event.target.value)}
               />
             </div>
             <div className="markdown-reference-dialog__results">
               {listError ? (
                 <p className="markdown-reference-dialog__message" role="alert">
-                  {listError}
+                  {t(listError)}
                 </p>
               ) : loading ? (
                 <p className="markdown-reference-dialog__message" role="status">
-                  Loading…
+                  {t("Loading…")}
                 </p>
               ) : visibleItems.length ? (
-                <ul aria-label={collection?.label || "Referenced content"}>
+                <ul aria-label={collection?.label || t("Referenced content")}>
                   {visibleItems.map((item) => (
                     <li key={`${item.recordId}-${item.value}`}>
                       <button
@@ -568,7 +570,7 @@ function InlineReferenceDialog({
                 </ul>
               ) : (
                 <p className="markdown-reference-dialog__message" role="status">
-                  No matching {singularLabel.toLocaleLowerCase()}.
+                  {t("No matching") + " "}{sentenceLabel(singularLabel)}.
                 </p>
               )}
             </div>
@@ -582,19 +584,19 @@ function InlineReferenceDialog({
           >
             <section
               className="markdown-reference-dialog__inspector"
-              aria-label={`New ${singularLabel.toLocaleLowerCase()} inspector`}
+              aria-label={t("New {0} inspector", [sentenceLabel(singularLabel)])}
             >
               <header>
                 <strong>{creation?.type?.label || creation?.typeName}</strong>
-                <small>New {singularLabel.toLocaleLowerCase()}</small>
+                <small>{t("New") + " "}{sentenceLabel(singularLabel)}</small>
               </header>
               <div className="markdown-reference-dialog__inspector-heading">
-                Inspector
+                {t("Inspector")}
               </div>
               <div className="markdown-reference-dialog__inspector-fields">
                 {createError && (
                   <p className="markdown-reference-dialog__create-error" role="alert">
-                    {createError}
+                    {t(createError)}
                   </p>
                 )}
                 {creationFields.map((field) => (
@@ -604,14 +606,14 @@ function InlineReferenceDialog({
                 ))}
                 {!creationFields.length && (
                   <p className="markdown-reference-dialog__message">
-                    No fields configured.
+                    {t("No fields configured.")}
                   </p>
                 )}
               </div>
             </section>
             <footer className="markdown-reference-dialog__footer">
               <button type="button" disabled={creating} onClick={onCancel}>
-                Cancel
+                {t("Cancel")}
               </button>
               <button
                 type="button"
@@ -619,7 +621,7 @@ function InlineReferenceDialog({
                 disabled={!creationDraft || loading || creating}
                 onClick={() => void onStore()}
               >
-                {creating ? "Creating…" : "Create and insert"}
+                {creating ? t("Creating…") : t("Create and insert")}
               </button>
             </footer>
           </div>
@@ -700,15 +702,17 @@ function MarkdownField({
         fieldIsVisible(field, referenceDraft.properties)
       )
     : [];
+  const interfaceLanguage = useInterfaceLanguage();
+  const editorLocale = interfaceLanguage === "de" ? de : en;
   const dictionary = useMemo(
     () => ({
-      ...en,
+      ...editorLocale,
       placeholders: {
-        ...en.placeholders,
+        ...editorLocale.placeholders,
         ...(placeholder ? { default: placeholder } : {})
       }
     }),
-    [placeholder]
+    [editorLocale, placeholder]
   );
   const editor = useCreateBlockNote({
     dictionary,
@@ -750,7 +754,7 @@ function MarkdownField({
     if (!targetCollection) {
       setReferenceLoading(false);
       setReferenceListError(
-        `Collection “${inlineReference?.collection || ""}” does not exist.`
+        t("Collection “{0}” does not exist.", [inlineReference?.collection || ""])
       );
       return undefined;
     }
@@ -767,7 +771,7 @@ function MarkdownField({
       .catch((loadError) => {
         if (!cancelled) {
           setReferenceListError(
-            loadError?.message || "The referenced collection could not be loaded."
+            loadError?.message || t("The referenced collection could not be loaded.")
           );
         }
       })
@@ -802,7 +806,7 @@ function MarkdownField({
       .catch((loadError) => {
         if (!cancelled && linkLoadVersion.current === loadVersion) {
           setLinkListError(
-            loadError?.message || "The linked collection could not be loaded."
+            loadError?.message || t("The linked collection could not be loaded.")
           );
         }
       })
@@ -915,7 +919,7 @@ function MarkdownField({
       chooseReference(result.option);
     } catch (createError) {
       setReferenceError(
-        createError?.message || "The referenced item could not be created."
+        createError?.message || t("The referenced item could not be created.")
       );
     } finally {
       setReferenceCreating(false);
@@ -1046,14 +1050,14 @@ function MarkdownField({
       aria-label={label}
     >
       <div className="markdown-field__toolbar">
-        <div role="group" aria-label="Markdown view">
+        <div role="group" aria-label={t("Markdown view")}>
           <button
             type="button"
             className={cx(viewMode === "editor" && "is-active")}
             aria-pressed={viewMode === "editor"}
             onClick={() => setViewMode("editor")}
           >
-            <PenLine size={13} /> Editor
+            <PenLine size={13} />{" " + t("Editor")}
           </button>
           <button
             type="button"
@@ -1061,7 +1065,7 @@ function MarkdownField({
             aria-pressed={viewMode === "code"}
             onClick={() => setViewMode("code")}
           >
-            <Code2 size={13} /> Code
+            <Code2 size={13} />{" " + t("Code")}
           </button>
         </div>
         {inlineReference?.collection && (
@@ -1073,12 +1077,12 @@ function MarkdownField({
             disabled={readOnly || viewMode !== "editor"}
             title={
               viewMode === "code"
-                ? "Switch to Editor to insert a reference"
-                : `Insert ${targetCollection?.label_singular?.toLocaleLowerCase() || "reference"}`
+                ? t("Switch to Editor to insert a reference")
+                : t("Insert {0}", [sentenceLabel(targetCollection?.label_singular || t("reference"))])
             }
             onClick={() => openReferencePicker()}
           >
-            <Link2 size={13} /> Reference
+            <Link2 size={13} />{" " + t("Reference")}
           </button>
         )}
       </div>
@@ -1156,7 +1160,7 @@ function MarkdownField({
                       ) : internalLink ? (
                         !readOnly && (
                           <UnifiedEditLinkButton
-                            buttonLabel="Replace"
+                            buttonLabel={t("Replace")}
                             contentEnabled={internalLinkCollections.length > 0}
                             initialMode="content"
                             onContentLink={(position, text) =>

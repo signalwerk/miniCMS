@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import CreatableSelect from "react-select/creatable";
 import { useEffect, useState } from "react";
 import { useAdapter } from "../../adapters/AdapterContext.jsx";
@@ -46,7 +47,7 @@ function TagsField({
     (tagId) =>
       optionsByValue.get(tagId) ?? {
         value: tagId,
-        label: `Missing tag · ${tagId}`,
+        label: t("Missing tag · {0}", [tagId]),
         missing: true
       }
   );
@@ -69,7 +70,7 @@ function TagsField({
       })
       .catch((loadError) => {
         if (!cancelled) {
-          setError(loadError?.message || "Could not load tags.");
+          setError(loadError?.message || t("Could not load tags."));
         }
       })
       .finally(() => {
@@ -84,8 +85,8 @@ function TagsField({
     return (
       <div className="tags-field__configuration-error" role="alert">
         {field.collection
-          ? `Collection “${field.collection}” does not exist.`
-          : "Choose a tag collection in Settings."}
+          ? t("Collection “{0}” does not exist.", [field.collection])
+          : t("Choose a tag collection in Settings.")}
       </div>
     );
   }
@@ -110,7 +111,7 @@ function TagsField({
       });
       const createdOption = tagOption(result.item, targetCollection);
       if (!createdOption) {
-        throw new Error("The created tag did not return its generated ID.");
+        throw new Error(t("The created tag did not return its generated ID."));
       }
       setItems(
         result.created
@@ -122,7 +123,7 @@ function TagsField({
       );
       selectTag(createdOption);
     } catch (createError) {
-      setError(createError?.message || "Could not create the tag.");
+      setError(createError?.message || t("Could not create the tag."));
     } finally {
       setCreating(false);
     }
@@ -160,12 +161,12 @@ function TagsField({
         maxMenuHeight={240}
         placeholder={
           loading
-            ? "Loading tags…"
+            ? t("Loading tags…")
             : canCreate
-              ? "Select or create tags…"
-              : "Select tags…"
+              ? t("Select or create tags…")
+              : t("Select tags…")
         }
-        formatCreateLabel={(inputValue) => `Create “${inputValue.trim()}”`}
+        formatCreateLabel={(inputValue) => t("Create “{0}”", [inputValue.trim()])}
         isValidNewOption={(inputValue) => {
           if (!canCreate) return false;
           const label = normalizedTagLabel(inputValue);
@@ -173,9 +174,9 @@ function TagsField({
             (option) => normalizedTagLabel(option.label) === label
           );
         }}
-        loadingMessage={() => (creating ? "Creating tag…" : "Loading tags…")}
+        loadingMessage={() => (creating ? t("Creating tag…") : t("Loading tags…"))}
         noOptionsMessage={({ inputValue }) =>
-          inputValue.trim() ? "No matching tags" : "No tags yet"
+          inputValue.trim() ? t("No matching tags") : t("No tags yet")
         }
         onMenuOpen={() => setMenuOpen(true)}
         onMenuClose={() => setMenuOpen(false)}
@@ -191,7 +192,7 @@ function TagsField({
         aria-live="assertive"
         aria-atomic="true"
       >
-        {error && <small className="field-error">{error}</small>}
+        {error && <small className="field-error">{t(error)}</small>}
       </div>
     </div>
   );

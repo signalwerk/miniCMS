@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import { CircleAlert, Crosshair, Maximize2, Scan, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -249,7 +250,7 @@ function ReferenceSelectionsDialog({
           return;
         }
         if (!imageInfoCoordinateSize(information)) {
-          throw new Error("The image information contains no dimensions.");
+          throw new Error(t("The image information contains no dimensions."));
         }
         setSourceInfo({
           source: sourceKey,
@@ -320,13 +321,13 @@ function ReferenceSelectionsDialog({
             <Scan size={18} />
           </span>
           <div>
-            <h2 id={titleId}>Image selections</h2>
-            <p>Choose annotations defined on the referenced image.</p>
+            <h2 id={titleId}>{t("Image selections")}</h2>
+            <p>{t("Choose annotations defined on the referenced image.")}</p>
           </div>
           <button
             ref={closeButtonRef}
             type="button"
-            aria-label="Close image selections"
+            aria-label={t("Close image selections")}
             onClick={onCancel}
           >
             <X size={18} />
@@ -337,7 +338,7 @@ function ReferenceSelectionsDialog({
             {source ? (
               <div className="reference-selections-dialog__preview-stack">
                 <section className="reference-selections-dialog__preview-section">
-                  <strong>Source image</strong>
+                  <strong>{t("Source image")}</strong>
                   <div
                     className="reference-selections-canvas"
                     style={
@@ -383,7 +384,7 @@ function ReferenceSelectionsDialog({
                                 height: percentage((region.height / imageSize.height) * 100),
                                 "--rotation": `${normalizeImageRotation(region.rotation)}deg`
                               }}
-                              aria-label={`Use ${option.label} as ${definition.label || definition.name}`}
+                              aria-label={t("Use {0} as {1}", [option.label, definition.label || definition.name])}
                               aria-pressed={selected}
                               onClick={() =>
                                 setSelection(
@@ -418,7 +419,7 @@ function ReferenceSelectionsDialog({
                               left: percentage((x / imageSize.width) * 100),
                               top: percentage((y / imageSize.height) * 100)
                             }}
-                            aria-label={`Use ${option.label} as ${definition.label || definition.name}`}
+                            aria-label={t("Use {0} as {1}", [option.label, definition.label || definition.name])}
                             aria-pressed={selected}
                             onClick={() =>
                               setSelection(
@@ -437,7 +438,7 @@ function ReferenceSelectionsDialog({
                 </section>
                 {selectedCropBounds && (
                   <section className="reference-selections-dialog__preview-section">
-                    <strong>Selected crop</strong>
+                    <strong>{t("Selected crop")}</strong>
                     <div
                       className="reference-selection-crop-preview"
                       style={{
@@ -468,21 +469,19 @@ function ReferenceSelectionsDialog({
               </div>
             ) : (
               <div className="reference-selections-dialog__empty">
-                No preview is available for this reference.
+                {t("No preview is available for this reference.")}
               </div>
             )}
           </div>
           <div className="reference-selections-dialog__controls">
             {activeSourceInfo?.status === "error" && (
               <p className="reference-selections-dialog__pair-warning">
-                <CircleAlert size={14} /> The original image dimensions could
-                not be read, so its annotations cannot be positioned safely.
+                <CircleAlert size={14} />{" " + t("The original image dimensions could not be read, so its annotations cannot be positioned safely.")}
               </p>
             )}
             {focusOutsideCrop && (
               <p className="reference-selections-dialog__pair-warning">
-                <CircleAlert size={14} /> The focus point is outside the crop
-                region. Renderers will clamp it to the crop edge.
+                <CircleAlert size={14} />{" " + t("The focus point is outside the crop region. Renderers will clamp it to the crop edge.")}
               </p>
             )}
             {definitions.map((definition) => {
@@ -505,10 +504,10 @@ function ReferenceSelectionsDialog({
                         setSelection(definition.name, event.target.value)
                       }
                     >
-                      <option value="">None</option>
+                      <option value="">{t("None")}</option>
                       {missing && (
                         <option value={selectedValue} disabled>
-                          Missing annotation ({selectedValue})
+                          {t("Missing annotation (")}{selectedValue})
                         </option>
                       )}
                       {options.map((option) => (
@@ -519,11 +518,11 @@ function ReferenceSelectionsDialog({
                     </select>
                   </span>
                   {!options.length && (
-                    <small>No matching annotations are defined on this image.</small>
+                    <small>{t("No matching annotations are defined on this image.")}</small>
                   )}
                   {missing && (
                     <small className="reference-selections-dialog__warning">
-                      <CircleAlert size={13} /> The previously selected annotation no longer exists.
+                      <CircleAlert size={13} />{" " + t("The previously selected annotation no longer exists.")}
                     </small>
                   )}
                 </label>
@@ -538,14 +537,13 @@ function ReferenceSelectionsDialog({
                   onClick={onEditAnnotations}
                 >
                   {annotationBusy ? <Spinner small /> : <Maximize2 size={14} />}
-                  Regions &amp; points
+                  {t("Regions & points")}
                 </button>
                 <small>
-                  Edit the regions and points stored on the image. Changes are
-                  saved to the image when you close the editor.
+                  {t("Edit the regions and points stored on the image. Changes are saved to the image when you close the editor.")}
                 </small>
                 {annotationError && (
-                  <small className="field-error" role="alert">{annotationError}</small>
+                  <small className="field-error" role="alert">{t(annotationError)}</small>
                 )}
               </div>
             )}
@@ -557,14 +555,14 @@ function ReferenceSelectionsDialog({
             className="button button--secondary"
             onClick={onCancel}
           >
-            Cancel
+            {t("Cancel")}
           </button>
           <button
             type="button"
             className="button button--primary"
             onClick={apply}
           >
-            Apply
+            {t("Apply")}
           </button>
         </div>
       </div>

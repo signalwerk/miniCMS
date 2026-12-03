@@ -1,3 +1,4 @@
+import { t } from "../i18n/messages.js";
 const FILTER_WEEKDAY_ZERO = "Sunday";
 
 const FILTER_OPERATOR_DEFINITIONS = Object.freeze({
@@ -571,8 +572,8 @@ function literalIsValid(value, kind) {
   return true;
 }
 
-function validationError(path, property, code, message) {
-  return { path: [...path], property, code, message };
+function validationError(path, property, code, message, values) {
+  return { path: [...path], property, code, message: t(message, values) };
 }
 
 function validateFilterExpression(expression, { fields } = {}) {
@@ -663,7 +664,7 @@ function validateFilterExpression(expression, { fields } = {}) {
           path,
           "field",
           "unknown_field",
-          `The field \"${fieldName}\" is no longer available.`
+          "The field \"{0}\" is no longer available.", [fieldName]
         )
       );
     }
@@ -682,7 +683,7 @@ function validateFilterExpression(expression, { fields } = {}) {
           path,
           "operator",
           "unknown_operator",
-          `The operator \"${operator}\" is not supported.`
+          "The operator \"{0}\" is not supported.", [operator]
         )
       );
       return;
@@ -695,7 +696,7 @@ function validateFilterExpression(expression, { fields } = {}) {
           path,
           "operator",
           "incompatible_operator",
-          `The operator \"${operator}\" cannot be used with this field.`
+          "The operator \"{0}\" cannot be used with this field.", [operator]
         )
       );
       return;
@@ -725,7 +726,7 @@ function validateFilterExpression(expression, { fields } = {}) {
             path,
             "value",
             "incompatible_keyword",
-            `The keyword \"${parsed.token}\" cannot be used with this field and operator.`
+            "The keyword \"{0}\" cannot be used with this field and operator.", [parsed.token]
           )
         );
       }

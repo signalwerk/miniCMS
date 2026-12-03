@@ -1,3 +1,4 @@
+import { sentenceLabel, t } from "../../i18n/messages.js";
 import {
   ArrowDown,
   ArrowUp,
@@ -250,12 +251,12 @@ function TableCell({
         >
           {(!hasReferenceValue(reference) || field.required !== true) && (
             <option value="" disabled={field.required === true}>
-              {field.required === true ? "Select…" : "None"}
+              {field.required === true ? t("Select…") : t("None")}
             </option>
           )}
           {missingSelection && (
             <option value={selectedKey} disabled>
-              {relationPresentation.loading ? "Loading…" : "Missing reference"}
+              {relationPresentation.loading ? t("Loading…") : t("Missing reference")}
             </option>
           )}
           {[...options.entries()].map(([key, option]) => (
@@ -346,8 +347,8 @@ function TableCell({
         <button
           type="button"
           className="table-cell__url-action table-cell__slug-action"
-          aria-label={`Regenerate ${field.label || field.name} from its slug pattern`}
-          title="Regenerate from slug pattern"
+          aria-label={t("Regenerate {0} from its slug pattern", [field.label || field.name])}
+          title={t("Regenerate from slug pattern")}
           disabled={editing}
           onMouseDown={(event) => event.preventDefault()}
           onClick={(event) => {
@@ -439,7 +440,7 @@ function CollectionTable({
     }));
     return inferred.length
       ? inferred
-      : [{ field: "id", label: "Record ID", sortable: true }];
+      : [{ field: "id", label: t("Record ID"), sortable: true }];
   }, [collection.node_type, listView.columns, nodeTypes]);
   const searchFields = useMemo(
     () =>
@@ -773,8 +774,8 @@ function CollectionTable({
             <strong>{collection.label}</strong>
             <span>
               {visibleItems.length === items.length
-                ? `${items.length} records`
-                : `${visibleItems.length} of ${items.length} records`}
+                ? t("{0} records", [items.length])
+                : t("{0} of {1} records", [visibleItems.length, items.length])}
             </span>
           </div>
           <div className="search table-search">
@@ -782,10 +783,10 @@ function CollectionTable({
             <input
               value={search}
               onChange={(event) => onSearch(event.target.value)}
-              placeholder={`Filter ${collection.label.toLowerCase()}…`}
+              placeholder={t("Filter {0}…", [sentenceLabel(collection.label || collection.name)])}
             />
             {search && (
-              <button type="button" onClick={() => onSearch("")} title="Clear filter">
+              <button type="button" onClick={() => onSearch("")} title={t("Clear filter")}>
                 <X size={13} />
               </button>
             )}
@@ -798,13 +799,13 @@ function CollectionTable({
               onClick={onOpenPreview}
             >
               <Eye size={15} />
-              Preview selected
+              {t("Preview selected")}
             </button>
           )}
           {onCreate && (
             <button type="button" className="button table-toolbar__new" onClick={onCreate}>
               <Plus size={15} />
-              New {collection.label_singular}
+              {t("New {0}", [collection.label_singular || t("item")])}
             </button>
           )}
         </div>
@@ -899,13 +900,13 @@ function CollectionTable({
             icon={Search}
             title={
               search || countFilterRules(appliedFilter)
-                ? "No matching records"
-                : `No ${collection.label.toLowerCase()}`
+                ? t("No matching records")
+                : t("No {0}", [sentenceLabel(collection.label || collection.name)])
             }
           >
             {search || countFilterRules(appliedFilter)
-              ? "Try a different filter."
-              : `Create the first ${collection.label_singular.toLowerCase()}.`}
+              ? t("Try a different filter.")
+              : t("Create the first {0}.", [collection.label_singular.toLowerCase()])}
           </EmptyState>
         )}
         {loading && !items.length && (

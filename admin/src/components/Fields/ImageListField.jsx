@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import { primaryImageAsset } from "../../../../core/media.js";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -82,13 +83,13 @@ function ImageEntryDialog({
             <Pencil size={18} aria-hidden="true" />
           </span>
           <div>
-            <h2 id={titleId}>{image ? "Edit image" : "Add image"}</h2>
-            <p>{draft?.filename || "Choose an image to add to the list."}</p>
+            <h2 id={titleId}>{image ? t("Edit image") : t("Add image")}</h2>
+            <p>{draft?.filename || t("Choose an image to add to the list.")}</p>
           </div>
           <button
             ref={closeRef}
             type="button"
-            aria-label="Close image editor"
+            aria-label={t("Close image editor")}
             onClick={onCancel}
           >
             <X size={18} />
@@ -96,7 +97,7 @@ function ImageEntryDialog({
         </div>
         <div className="image-list-editor__body">
           <label htmlFor={`${id}-name`}>
-            Image name
+            {t("Image name")}
             <input
               id={`${id}-name`}
               value={draft?.name ?? ""}
@@ -139,7 +140,7 @@ function ImageEntryDialog({
             className="button button--secondary"
             onClick={onCancel}
           >
-            Cancel
+            {t("Cancel")}
           </button>
           <button
             type="button"
@@ -147,7 +148,7 @@ function ImageEntryDialog({
             disabled={!image && !draft?.hash}
             onClick={() => onApply(draft)}
           >
-            Apply
+            {t("Apply")}
           </button>
         </div>
       </div>
@@ -236,8 +237,8 @@ export function ImageListField({ id, field, value, collectionName, onChange }) {
                 <strong>{image.name || image.filename}</strong>
                 <small>
                   {image.id === primary?.id
-                    ? "Primary image"
-                    : `Image ${index + 1}`}
+                    ? t("Primary image")
+                    : t("Image {0}", [index + 1])}
                 </small>
               </span>
             </div>
@@ -246,7 +247,7 @@ export function ImageListField({ id, field, value, collectionName, onChange }) {
                 <button
                   type="button"
                   className="button button--secondary button--icon"
-                  aria-label={`Edit image ${index + 1}`}
+                  aria-label={t("Edit image {0}", [index + 1])}
                   onClick={() => setEditing({ image })}
                 >
                   <Pencil size={16} />
@@ -255,7 +256,7 @@ export function ImageListField({ id, field, value, collectionName, onChange }) {
                   type="button"
                   className="button button--secondary button--icon"
                   aria-pressed={image.id === primary?.id}
-                  aria-label={`Use image ${index + 1} as primary`}
+                  aria-label={t("Use image {0} as primary", [index + 1])}
                   onClick={() => onChange(selectPrimary(images, image.id))}
                 >
                   <Star
@@ -267,7 +268,7 @@ export function ImageListField({ id, field, value, collectionName, onChange }) {
                   type="button"
                   className="button button--secondary button--icon"
                   disabled={index === 0}
-                  aria-label={`Move image ${index + 1} up`}
+                  aria-label={t("Move image {0} up", [index + 1])}
                   onClick={() => move(index, index - 1)}
                 >
                   <ArrowUp size={16} />
@@ -276,7 +277,7 @@ export function ImageListField({ id, field, value, collectionName, onChange }) {
                   type="button"
                   className="button button--secondary button--icon"
                   disabled={index === images.length - 1}
-                  aria-label={`Move image ${index + 1} down`}
+                  aria-label={t("Move image {0} down", [index + 1])}
                   onClick={() => move(index, index + 1)}
                 >
                   <ArrowDown size={16} />
@@ -284,7 +285,7 @@ export function ImageListField({ id, field, value, collectionName, onChange }) {
                 <button
                   type="button"
                   className="button button--secondary button--icon"
-                  aria-label={`Remove image ${index + 1}`}
+                  aria-label={t("Remove image {0}", [index + 1])}
                   onClick={() => remove(image)}
                 >
                   <Trash2 size={16} />
@@ -301,7 +302,7 @@ export function ImageListField({ id, field, value, collectionName, onChange }) {
           onClick={() => setEditing({ image: null })}
         >
           <Plus size={16} />
-          Add image
+          {t("Add image")}
         </button>
       )}
       {editing && !readonly && (

@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import {
   ArrowDown,
   ArrowUp,
@@ -106,7 +107,7 @@ function Inspector({
 
   const node = getNode(record, selectedId);
   if (!node) {
-    return <EmptyState title="Nothing selected">Choose an item from the content tree.</EmptyState>;
+    return <EmptyState title={t("Nothing selected")}>{t("Choose an item from the content tree.")}</EmptyState>;
   }
   const type = nodeTypes[node.type] ?? { fields: [], label: node.type };
   const TypeIcon = iconFor(type.icon, Layers3);
@@ -123,7 +124,7 @@ function Inspector({
       aria-busy={loading}
       role={focused ? "dialog" : undefined}
       aria-modal={focused ? true : undefined}
-      aria-label={focused ? `${currentPanel.label} focus mode` : undefined}
+      aria-label={focused ? t("{0} focus mode", [currentPanel.label]) : undefined}
     >
       <div className="inspector__identity" inert={loading || undefined}>
         <span className={cx("node-icon", `node-icon--${type.kind || "content"}`)}>
@@ -135,13 +136,13 @@ function Inspector({
         </div>
         {isDocument ? (
           <div className="inspector__actions">
-            {onDuplicateRecord && <button type="button" title="Duplicate" onClick={onDuplicateRecord}>
+            {onDuplicateRecord && <button type="button" title={t("Duplicate")} onClick={onDuplicateRecord}>
               <Copy size={14} />
             </button>}
             {onDeleteRecord && <button
               type="button"
               className="danger"
-              title={`Delete ${collection.label_singular}`}
+              title={t("Delete {0}", [collection.label_singular])}
               onClick={onDeleteRecord}
             >
               <Trash2 size={14} />
@@ -149,16 +150,16 @@ function Inspector({
           </div>
         ) : (
           <div className="inspector__actions">
-            <button type="button" title="Move up" onClick={() => onMove(-1)}>
+            <button type="button" title={t("Move up")} onClick={() => onMove(-1)}>
               <ArrowUp size={14} />
             </button>
-            <button type="button" title="Move down" onClick={() => onMove(1)}>
+            <button type="button" title={t("Move down")} onClick={() => onMove(1)}>
               <ArrowDown size={14} />
             </button>
-            <button type="button" title="Duplicate" onClick={onDuplicate}>
+            <button type="button" title={t("Duplicate")} onClick={onDuplicate}>
               <Copy size={14} />
             </button>
-            <button type="button" className="danger" title="Remove" onClick={onDelete}>
+            <button type="button" className="danger" title={t("Remove")} onClick={onDelete}>
               <Trash2 size={14} />
             </button>
           </div>
@@ -173,12 +174,12 @@ function Inspector({
           data-inspector-focus-exit={focused ? "" : undefined}
           aria-label={
             focused
-              ? `Exit focus mode for ${currentPanel.label}`
-              : `Focus ${currentPanel.label}`
+              ? t("Exit focus mode for {0}", [currentPanel.label])
+              : t("Focus {0}", [currentPanel.label])
           }
           aria-pressed={focused}
           aria-keyshortcuts="Meta+Control+Alt+Shift+F"
-          title={focused ? "Exit focus mode" : "Focus panel"}
+          title={focused ? t("Exit focus mode") : t("Focus panel")}
           onClick={focused ? onExitFocus : onFocus}
         >
           {focused ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
@@ -217,7 +218,7 @@ function Inspector({
       />
 
       {loading && (
-        <div className="inspector__loading-overlay" role="status" aria-label="Loading full record">
+        <div className="inspector__loading-overlay" role="status" aria-label={t("Loading full record")}>
           <span className="inspector__loading-indicator"><Spinner small /></span>
         </div>
       )}
@@ -225,7 +226,7 @@ function Inspector({
       {!isDocument && location && (
         <div className="inspector__footer">
           <span>
-            Position {location.index + 1} of {location.children.length}
+            {t("Position") + " "}{location.index + 1}{" " + t("of") + " "}{location.children.length}
           </span>
           <code>{location.slotName}</code>
         </div>

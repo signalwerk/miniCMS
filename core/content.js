@@ -5,6 +5,7 @@ export {
 } from "./singleton.js";
 import yaml from "js-yaml";
 import { ID_PATTERN } from "./id.js";
+import { isInterfaceLanguage } from "./interface-language.js";
 import {
   defaultImageRegionOperation,
   normalizeHttpOrigin,
@@ -713,6 +714,19 @@ function validateConfigRoot(config, status, { allowHydratedRemote = false } = {}
   if (!isMapping(config)) fail("cms.config.yml must contain a mapping.");
   if (config.site?.publish !== undefined && typeof config.site.publish !== "boolean") {
     fail("site.publish must be a boolean.");
+  }
+  if (config.site?.admin_locale !== undefined && !isInterfaceLanguage(config.site.admin_locale)) {
+    fail("site.admin_locale must be en or de.");
+  }
+  const adminLabels = config.site?.admin_labels;
+  if (adminLabels !== undefined && (
+    !isMapping(adminLabels) ||
+    Object.entries(adminLabels).some(([language, labels]) =>
+      !isInterfaceLanguage(language) || !isMapping(labels) ||
+      Object.values(labels).some((label) => typeof label !== "string")
+    )
+  )) {
+    fail("site.admin_labels must map interface languages to label translations.");
   }
   if (Object.hasOwn(config, "backend")) {
     fail("cms.config.yml uses connectors; the singular backend setting is not supported.");

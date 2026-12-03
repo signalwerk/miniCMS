@@ -138,6 +138,8 @@ export interface CmsConfig extends UnknownMapping {
   site?: {
     name?: string;
     locale?: string;
+    admin_locale?: "en" | "de";
+    admin_labels?: Partial<Record<"en" | "de", Record<string, string>>>;
     publish?: boolean;
     image_processing?: ImageProcessingConfig;
     reference_sets?: Record<string, ReferenceSetConfig>;

@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import {
   Check,
   ChevronDown,
@@ -110,10 +111,10 @@ function choiceOptions(field, operator, relationOptionsForField) {
   let options = [];
   if (field.widget === "boolean") {
     options = [
-      { label: "True", value: true },
-      { label: "False", value: false },
-      { label: "Current true (@true)", value: "@true" },
-      { label: "Current false (@false)", value: "@false" }
+      { label: t("True"), value: true },
+      { label: t("False"), value: false },
+      { label: t("Current true (@true)"), value: "@true" },
+      { label: t("Current false (@false)"), value: "@false" }
     ];
   } else if (field.widget === "select") {
     options = (field.options ?? []).map((option) =>
@@ -127,7 +128,7 @@ function choiceOptions(field, operator, relationOptionsForField) {
     );
   }
   if (["equals", "not_equals"].includes(operator)) {
-    options.push({ label: "Null (@null)", value: "@null" });
+    options.push({ label: t("Null (@null)"), value: "@null" });
   }
   const unique = new Map();
   for (const option of options) {
@@ -158,7 +159,7 @@ function RuleValueControl({
       <select
         id={id}
         value={selected ? selectedKey : missing ? "__missing__" : ""}
-        aria-label={`${field.label || field.name} value`}
+        aria-label={t("{0} value", [field.label || field.name])}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
         onChange={(event) => {
@@ -166,10 +167,10 @@ function RuleValueControl({
           if (option) onChange(option.value);
         }}
       >
-        <option value="">Choose value…</option>
+        <option value="">{t("Choose value…")}</option>
         {missing && (
           <option value="__missing__" disabled>
-            Missing saved value
+            {t("Missing saved value")}
           </option>
         )}
         {[...options.entries()].map(([key, option]) => (
@@ -193,12 +194,12 @@ function RuleValueControl({
         list={listId}
         placeholder={
           control === "datetime"
-            ? "YYYY-MM-DD or @keyword"
+            ? t("YYYY-MM-DD or @keyword")
             : control === "number"
-              ? "Number or @keyword"
-              : "Value"
+              ? t("Number or @keyword")
+              : t("Value")
         }
-        aria-label={`${field.label || field.name} value`}
+        aria-label={t("{0} value", [field.label || field.name])}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
         onChange={(event) => onChange(event.target.value)}
@@ -209,7 +210,7 @@ function RuleValueControl({
             <option
               key={suggestion.token}
               value={suggestion.suggestion}
-              label={suggestion.label}
+              label={t(suggestion.label)}
             />
           ))}
         </datalist>
@@ -244,7 +245,7 @@ function FilterRule({
       <select
         id={`${idPrefix}-field-${key}`}
         value={field ? rule.field : ""}
-        aria-label="Filter field"
+        aria-label={t("Filter field")}
         aria-invalid={Boolean(fieldError)}
         aria-describedby={fieldError ? errorId : undefined}
         onChange={(event) => {
@@ -261,7 +262,7 @@ function FilterRule({
       >
         {!field && (
           <option value="" disabled>
-            Missing field: {rule.field || "not selected"}
+            {t("Missing field:") + " "}{rule.field || t("not selected")}
           </option>
         )}
         {fields.map((option) => (
@@ -275,7 +276,7 @@ function FilterRule({
         value={operators.some((operator) => operator.id === rule.operator)
           ? rule.operator
           : ""}
-        aria-label="Filter operator"
+        aria-label={t("Filter operator")}
         aria-invalid={Boolean(operatorError)}
         aria-describedby={operatorError ? errorId : undefined}
         disabled={!field}
@@ -294,12 +295,12 @@ function FilterRule({
       >
         {!operators.some((operator) => operator.id === rule.operator) && (
           <option value="" disabled>
-            {rule.operator ? "Missing operator" : "Choose operator…"}
+            {rule.operator ? t("Missing operator") : t("Choose operator…")}
           </option>
         )}
         {operators.map((operator) => (
           <option key={operator.id} value={operator.id}>
-            {operator.label}
+            {t(operator.label)}
           </option>
         ))}
       </select>
@@ -322,8 +323,8 @@ function FilterRule({
       <button
         type="button"
         className="advanced-filter-icon-button"
-        title={`Remove ${field?.label || rule.field || "filter"} rule`}
-        aria-label={`Remove ${field?.label || rule.field || "filter"} rule`}
+        title={t("Remove {0} rule", [field?.label || rule.field || t("Filter")])}
+        aria-label={t("Remove {0} rule", [field?.label || rule.field || t("Filter")])}
         onClick={onRemove}
       >
         <X size={14} aria-hidden="true" />
@@ -396,17 +397,17 @@ function FilterGroup({
         root && "advanced-filter-group--root"
       )}
       role="group"
-      aria-label={root ? "Root filters" : `Filter group, level ${level}`}
+      aria-label={root ? t("Root filters") : t("Filter group, level {0}", [level])}
       aria-describedby={groupError ? groupErrorId : undefined}
     >
       <header className="advanced-filter-group__header">
         <label htmlFor={`${idPrefix}-mode-${key}`}>
-          {root ? "Match" : `Group ${level}`}
+          {root ? t("Match") : t("Group {0}", [level])}
         </label>
         <select
           id={`${idPrefix}-mode-${key}`}
           value={group.mode}
-          aria-label={`${root ? "Root filters" : `Filter group level ${level}`} mode`}
+          aria-label={t("{0} mode", [root ? t("Root filters") : t("Filter group, level {0}", [level])])}
           aria-invalid={Boolean(errorFor(errors, path, ["mode"]))}
           onChange={(event) =>
             updateGroup((current) => ({
@@ -415,15 +416,15 @@ function FilterGroup({
             }))
           }
         >
-          <option value="all">Match all</option>
-          <option value="any">Match any</option>
+          <option value="all">{t("Match all")}</option>
+          <option value="any">{t("Match any")}</option>
         </select>
         {!root && (
           <button
             type="button"
             className="advanced-filter-icon-button"
-            title={`Remove filter group at level ${level}`}
-            aria-label={`Remove filter group at level ${level}`}
+            title={t("Remove filter group at level {0}", [level])}
+            aria-label={t("Remove filter group at level {0}", [level])}
             onClick={() => removeChild(path)}
           >
             <Trash2 size={14} aria-hidden="true" />
@@ -475,7 +476,7 @@ function FilterGroup({
       </div>
 
       {!group.children.length && (
-        <p className="advanced-filter-group__empty">No rules in this group.</p>
+        <p className="advanced-filter-group__empty">{t("No rules in this group.")}</p>
       )}
       {groupError && (
         <small id={groupErrorId} className="advanced-filter-error" role="alert">
@@ -490,10 +491,10 @@ function FilterGroup({
           onClick={addRule}
           disabled={!fields.length}
         >
-          <Plus size={13} aria-hidden="true" /> Add rule
+          <Plus size={13} aria-hidden="true" />{" " + t("Add rule")}
         </button>
         <button type="button" onClick={addGroup} disabled={!fields.length}>
-          <Plus size={13} aria-hidden="true" /> Add group
+          <Plus size={13} aria-hidden="true" />{" " + t("Add group")}
         </button>
       </footer>
     </section>
@@ -607,7 +608,7 @@ function QuickFilterNameDialog({
     event.preventDefault();
     const name = value.trim();
     if (!name) {
-      setError("Enter a quick-filter name.");
+      setError(t("Enter a quick-filter name."));
       inputRef.current?.focus();
       return;
     }
@@ -617,7 +618,7 @@ function QuickFilterNameDialog({
       await onSubmit(name);
       onCancel();
     } catch (submitError) {
-      setError(submitError.message || "Could not save the quick filter.");
+      setError(submitError.message || t("Could not save the quick filter."));
       setBusy(false);
       inputRef.current?.focus();
     }
@@ -642,13 +643,13 @@ function QuickFilterNameDialog({
             <h2 id={titleId}>{title}</h2>
             <p id={descriptionId}>{description}</p>
           </div>
-          <button type="button" aria-label="Close" disabled={busy} onClick={onCancel}>
+          <button type="button" aria-label={t("Close")} disabled={busy} onClick={onCancel}>
             <X size={18} />
           </button>
         </div>
         <div className="dialog__body">
           <label className="quick-filter-dialog__field">
-            <span>Name</span>
+            <span>{t("Name")}</span>
             <input
               ref={inputRef}
               value={value}
@@ -661,13 +662,13 @@ function QuickFilterNameDialog({
           </label>
           {error && (
             <div className="inline-error" role="alert">
-              <CircleAlert size={15} aria-hidden="true" /> {error}
+              <CircleAlert size={15} aria-hidden="true" /> {t(error)}
             </div>
           )}
         </div>
         <div className="dialog__footer">
           <button type="button" className="button button--secondary" disabled={busy} onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button type="submit" className="button button--primary" disabled={busy}>
             {busy ? <Spinner small /> : <Check size={15} aria-hidden="true" />}
@@ -741,8 +742,8 @@ function QuickFilterMenu({
         ref={triggerRef}
         type="button"
         className="quick-filter-menu__trigger"
-        title={`Manage ${label}`}
-        aria-label={`Manage ${label}`}
+        title={t("Manage {0}", [label])}
+        aria-label={t("Manage {0}", [label])}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -801,16 +802,15 @@ function normalizedQuickFilterName(value) {
 function KeywordReference() {
   return (
     <details className="advanced-filter-keywords">
-      <summary>Keyword reference</summary>
+      <summary>{t("Keyword reference")}</summary>
       <p>
-        Keywords are exact and case-sensitive. Dates use this browser's time zone;
-        weeks run Monday–Sunday and <code>@weekday</code> uses {FILTER_WEEKDAY_ZERO} = 0.
+        {t("Keywords are exact and case-sensitive. Dates use this browser's time zone; weeks run Monday–Sunday and") + " "}<code>@weekday</code>{" " + t("uses") + " "}{FILTER_WEEKDAY_ZERO} = 0.
       </p>
       <dl>
         {FILTER_KEYWORD_DEFINITIONS.map((definition) => (
           <div key={definition.token}>
             <dt><code>{definition.token}</code></dt>
-            <dd>{definition.label}</dd>
+            <dd>{t(definition.label)}</dd>
           </div>
         ))}
       </dl>
@@ -863,7 +863,7 @@ function AdvancedFilter({
       setShowErrors(true);
       focusFirstError();
       if (isFilterExpressionEmpty(draft)) {
-        setSaveError("Add at least one valid rule before saving a quick filter.");
+        setSaveError(t("Add at least one valid rule before saving a quick filter."));
       }
       return false;
     }
@@ -880,20 +880,20 @@ function AdvancedFilter({
           normalizedQuickFilterName(entry.label) === normalized
       )
     ) {
-      throw new Error("Quick-filter names must be unique.");
+      throw new Error(t("Quick-filter names must be unique."));
     }
   }
 
   async function storeUsers(nextUsers) {
     if (!onSaveUserQuickFilters) {
-      throw new Error("Quick-filter storage is not available.");
+      throw new Error(t("Quick-filter storage is not available."));
     }
     setBusy(true);
     setSaveError("");
     try {
       await onSaveUserQuickFilters(nextUsers);
     } catch (error) {
-      setSaveError(error.message || "Could not save quick filters.");
+      setSaveError(error.message || t("Could not save quick filters."));
       throw error;
     } finally {
       setBusy(false);
@@ -956,13 +956,13 @@ function AdvancedFilter({
       >
         {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         <ListFilter size={14} aria-hidden="true" />
-        <span>Advanced filters{appliedCount ? ` · ${appliedCount}` : ""}</span>
+        <span>{t("Advanced filters")}{appliedCount ? ` · ${appliedCount}` : ""}</span>
       </button>
 
       <div id={panelId} className="advanced-filter__panel" hidden={!open}>
         <div className="advanced-filter__body">
-          <section className="quick-filters" aria-label="Quick filters">
-            <strong>Quick filters</strong>
+          <section className="quick-filters" aria-label={t("Quick filters")}>
+            <strong>{t("Quick filters")}</strong>
             <div className="quick-filters__chips">
               {entries.map((entry) => {
                 const entryValidation = validateFilterExpression(entry.expression, {
@@ -986,7 +986,7 @@ function AdvancedFilter({
                       aria-pressed={active}
                       aria-disabled={!entryValidation.valid || busy || disabled}
                       aria-label={
-                        reason ? `${entry.label}. Unavailable: ${reason}` : undefined
+                        reason ? t("{0}. Unavailable: {1}", [entry.label, reason]) : undefined
                       }
                       title={reason || entry.label}
                       onClick={() => {
@@ -1030,7 +1030,7 @@ function AdvancedFilter({
                   </span>
                 );
               })}
-              {!entries.length && <em>No saved filters</em>}
+              {!entries.length && <em>{t("No saved filters")}</em>}
             </div>
             <button
               type="button"
@@ -1040,7 +1040,7 @@ function AdvancedFilter({
                 if (requireSavableDraft()) setDialog({ type: "create" });
               }}
             >
-              <Save size={13} aria-hidden="true" /> Save as quick filter
+              <Save size={13} aria-hidden="true" />{" " + t("Save as quick filter")}
             </button>
           </section>
 
@@ -1060,7 +1060,7 @@ function AdvancedFilter({
           <KeywordReference />
           {saveError && (
             <div className="advanced-filter__save-error" role="alert">
-              <CircleAlert size={14} aria-hidden="true" /> {saveError}
+              <CircleAlert size={14} aria-hidden="true" /> {t(saveError)}
             </div>
           )}
         </div>
@@ -1072,7 +1072,7 @@ function AdvancedFilter({
             disabled={disabled || busy || (!appliedCount && isFilterExpressionEmpty(draft))}
             onClick={() => setConfirmation({ type: "reset" })}
           >
-            <RotateCcw size={14} aria-hidden="true" /> Reset
+            <RotateCcw size={14} aria-hidden="true" />{" " + t("Reset")}
           </button>
           <button
             type="button"
@@ -1080,16 +1080,16 @@ function AdvancedFilter({
             disabled={disabled || busy}
             onClick={applyDraft}
           >
-            <Check size={14} aria-hidden="true" /> Apply
+            <Check size={14} aria-hidden="true" />{" " + t("Apply")}
           </button>
         </footer>
       </div>
 
       {dialog?.type === "create" && (
         <QuickFilterNameDialog
-          title="Save quick filter"
-          description="Save the complete draft expression without applying it."
-          actionLabel="Save filter"
+          title={t("Save quick filter")}
+          description={t("Save the complete draft expression without applying it.")}
+          actionLabel={t("Save filter")}
           onCancel={() => setDialog(null)}
           onSubmit={async (name) => {
             assertUniqueName(name);
@@ -1107,9 +1107,9 @@ function AdvancedFilter({
       )}
       {dialog?.type === "rename" && (
         <QuickFilterNameDialog
-          title="Rename quick filter"
-          description="Only the shortcut name will change."
-          actionLabel="Rename"
+          title={t("Rename quick filter")}
+          description={t("Only the shortcut name will change.")}
+          actionLabel={t("Rename")}
           initialValue={dialog.initialValue}
           onCancel={() => setDialog(null)}
           onSubmit={async (name) => {
@@ -1126,9 +1126,9 @@ function AdvancedFilter({
 
       {confirmation?.type === "reset" && (
         <ConfirmationDialog
-          title="Reset advanced filters?"
-          description="All applied filters and draft changes will be removed. Saved quick filters will remain."
-          confirmLabel="Reset filters"
+          title={t("Reset advanced filters?")}
+          description={t("All applied filters and draft changes will be removed. Saved quick filters will remain.")}
+          confirmLabel={t("Reset filters")}
           danger
           onCancel={() => setConfirmation(null)}
           onConfirm={async () => {
@@ -1143,9 +1143,9 @@ function AdvancedFilter({
       )}
       {confirmation?.type === "delete" && (
         <ConfirmationDialog
-          title={`Delete “${confirmation.entry.label}”?`}
-          description="Only this saved shortcut will be deleted. The current draft and applied filters will remain."
-          confirmLabel="Delete quick filter"
+          title={t("Delete “{0}”?", [confirmation.entry.label])}
+          description={t("Only this saved shortcut will be deleted. The current draft and applied filters will remain.")}
+          confirmLabel={t("Delete quick filter")}
           danger
           onCancel={() => setConfirmation(null)}
           onConfirm={async () => {
@@ -1160,9 +1160,9 @@ function AdvancedFilter({
       )}
       {confirmation?.type === "repair" && (
         <ConfirmationDialog
-          title="Replace the unapplied draft?"
-          description={`Loading “${confirmation.entry.label}” for repair will discard the current unapplied draft. Applied filters will not change.`}
-          confirmLabel="Replace draft"
+          title={t("Replace the unapplied draft?")}
+          description={t("Loading “{0}” for repair will discard the current unapplied draft. Applied filters will not change.", [confirmation.entry.label])}
+          confirmLabel={t("Replace draft")}
           onCancel={() => setConfirmation(null)}
           onConfirm={async () => confirmation.onConfirm()}
         />

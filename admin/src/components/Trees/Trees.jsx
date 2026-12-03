@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import {
   FileText,
   Layers3,
@@ -35,7 +36,7 @@ import {
 } from "./treeInteraction.jsx";
 import { EmptyState } from "../Common/Common.jsx";
 
-function HiddenBadge({ label = "Hidden" }) {
+function HiddenBadge({ label = t("Hidden") }) {
   return (
     <span className="tree-row__hidden-badge" role="img" aria-label={label}>
       <X size={9} strokeWidth={2.4} aria-hidden="true" />
@@ -75,7 +76,7 @@ function DragPreview({ drag, hint = "" }) {
         <Icon size={14} />
       </span>
       <span>
-        <small>Moving</small>
+        <small>{t("Moving")}</small>
         <strong>{drag.label}</strong>
         {hint && <em role="status">{hint}</em>}
       </span>
@@ -148,7 +149,7 @@ function CollectionTreeRow({
       <span className="tree-row__type-icon">
         <Icon size={15} strokeWidth={1.7} />
         {item.hidden && (
-          <HiddenBadge label={`${type?.label || "Item"} hidden`} />
+          <HiddenBadge label={t("{0} hidden", [type?.label || t("Item")])} />
         )}
       </span>
       <span className="tree-row__label">{item.title}</span>
@@ -385,7 +386,7 @@ function CollectionTree({
   }
 
   if (!items.length) {
-    return <EmptyState title="No content yet">Create the first item in this collection.</EmptyState>;
+    return <EmptyState title={t("No content yet")}>{t("Create the first item in this collection.")}</EmptyState>;
   }
 
   return (
@@ -526,7 +527,7 @@ function ContentSlotRow({
       style={{ "--depth": depth }}
       data-tree-slot-parent={parentId}
       data-tree-slot-name={slotName}
-      aria-label={`${slotLabel} slot in ${parentLabel}`}
+      aria-label={t("{0} slot in {1}", [slotLabel, parentLabel])}
       aria-pressed={selected}
       onClick={(event) => {
         event.stopPropagation();
@@ -812,7 +813,7 @@ function ContentTree({
         <DragPreview
           drag={
             activeDrag && dragNodes.length > 1
-              ? { ...activeDrag, label: `${dragNodes.length} items` }
+              ? { ...activeDrag, label: t("{0} items", [dragNodes.length]) }
               : activeDrag
           }
           hint={dragHint}

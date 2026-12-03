@@ -1,3 +1,6 @@
+import { t } from "../../i18n/messages.js";
+import { LanguageOptions, useInterfaceLanguage } from "../../i18n/LanguageSelect.jsx";
+import { editorLabel } from "../../i18n/schema.js";
 import {
   ArrowDown,
   ArrowUp,
@@ -437,7 +440,7 @@ function FormField({ label, hint, optional = false, children }) {
     <div className="configuration-form-field">
       <span id={labelId} className="configuration-form-field__label">
         <strong>{label}</strong>
-        {optional && <small>Optional</small>}
+        {optional && <small>{t("Optional")}</small>}
       </span>
       {control}
       {hint && <small className="configuration-form-field__hint">{hint}</small>}
@@ -487,7 +490,7 @@ function IconSelect({
   ];
   const options = values.map((optionValue) => ({
     value: optionValue,
-    label: optionValue ? labelFromKey(optionValue) : "Default"
+    label: t(optionValue ? labelFromKey(optionValue) : "Default")
   }));
   const selectedIndex = Math.max(
     0,
@@ -687,20 +690,20 @@ function ImageRenderingEditor({ value, onChange, inherited = false }) {
   const mode = value?.flatten ? "flatten" : value === undefined ? "" : "default";
   return (
     <div className="configuration-entry-card__grid">
-      <FormField label="Image rendering">
+      <FormField label={t("Image rendering")}>
         <SelectInput
           value={mode}
           onChange={(next) => onChange(next === "flatten"
             ? { flatten: { alpha: "remove", background: "ffffff" } }
             : next === "default" ? {} : undefined)}
         >
-          <option value="">{inherited ? "Use field rendering" : "Default rendering"}</option>
-          {inherited && <option value="default">Default rendering</option>}
-          <option value="flatten">Flatten transparency</option>
+          <option value="">{inherited ? t("Use field rendering") : t("Default rendering")}</option>
+          {inherited && <option value="default">{t("Default rendering")}</option>}
+          <option value="flatten">{t("Flatten transparency")}</option>
         </SelectInput>
       </FormField>
       {mode === "flatten" && (
-        <FormField label="Background color" hint="Hex color, for example ffffff for white.">
+        <FormField label={t("Background color")} hint={t("Hex color, for example ffffff for white.")}>
           <TextInput
             value={value.flatten.background ?? "ffffff"}
             placeholder="ffffff"
@@ -726,8 +729,8 @@ function EntryActions({
           {...dragHandleProps}
           type="button"
           className="configuration-drag-handle"
-          title={`Drag to move ${dragLabel}`}
-          aria-label={`Drag to move ${dragLabel}`}
+          title={t("Drag to move {0}", [dragLabel])}
+          aria-label={t("Drag to move {0}", [dragLabel])}
           disabled={count < 2}
         >
           <GripVertical size={14} aria-hidden="true" />
@@ -738,8 +741,8 @@ function EntryActions({
       {onDuplicate && (
         <button
           type="button"
-          title="Duplicate"
-          aria-label="Duplicate"
+          title={t("Duplicate")}
+          aria-label={t("Duplicate")}
           onClick={onDuplicate}
         >
           <Copy size={13} />
@@ -748,8 +751,8 @@ function EntryActions({
       <button
         type="button"
         className="danger"
-        title="Delete"
-        aria-label="Delete"
+        title={t("Delete")}
+        aria-label={t("Delete")}
         onClick={onDelete}
       >
         <Trash2 size={13} />
@@ -793,7 +796,7 @@ function ConfigurationDragPreview({ item }) {
     <div className="configuration-drag-preview">
       <GripVertical size={15} aria-hidden="true" />
       <span>
-        <small>Moving</small>
+        <small>{t("Moving")}</small>
         <strong>{item.label}</strong>
       </span>
     </div>
@@ -936,7 +939,7 @@ function MultiChoice({
   ...props
 }) {
   if (!options.length) {
-    return <p className="configuration-muted">{emptyLabel || "No options available."}</p>;
+    return <p className="configuration-muted">{emptyLabel || t("No options available.")}</p>;
   }
   return (
     <div
@@ -1021,7 +1024,7 @@ function AddEntryDialog({
   title,
   existing,
   reserved = {},
-  label = "Name",
+  label = t("Name"),
   connectorOptions = [],
   contentTypeOptions = null,
   onCancel,
@@ -1079,7 +1082,7 @@ function AddEntryDialog({
           <div>
             <h2 id="configuration-add-dialog-title">{title}</h2>
           </div>
-          <button type="button" aria-label="Close" onClick={onCancel}>
+          <button type="button" aria-label={t("Close")} onClick={onCancel}>
             <X size={18} />
           </button>
         </div>
@@ -1095,7 +1098,7 @@ function AddEntryDialog({
             />
           </FormField>
           <FormField
-            label="Key"
+            label={t("Key")}
           >
             <TextInput
               value={key}
@@ -1106,7 +1109,7 @@ function AddEntryDialog({
             />
           </FormField>
           {connectorOptions.length > 0 && (
-            <FormField label="Connector">
+            <FormField label={t("Connector")}>
               <SelectInput
                 value={connector}
                 onChange={(value) => {
@@ -1114,7 +1117,7 @@ function AddEntryDialog({
                   setContentType("");
                 }}
               >
-                <option value="">This project</option>
+                <option value="">{t("This project")}</option>
                 {connectorOptions.map(([value, optionLabel]) => (
                   <option key={value} value={value}>{optionLabel}</option>
                 ))}
@@ -1122,7 +1125,7 @@ function AddEntryDialog({
             </FormField>
           )}
           {contentTypeOptions !== null && (
-            <FormField label="Content type">
+            <FormField label={t("Content type")}>
               <SelectInput
                 value={resolvedContentType}
                 onChange={setContentType}
@@ -1138,27 +1141,26 @@ function AddEntryDialog({
           )}
           {contentTypeOptions !== null && !compatibleTypes.length && (
             <p className="configuration-inline-error">
-              <CircleAlert size={14} /> Add a content type on this connector first.
+              <CircleAlert size={14} />{" " + t("Add a content type on this connector first.")}
             </p>
           )}
           {resolvedKey && Object.hasOwn(existing, resolvedKey) && (
             <p className="configuration-inline-error">
-              <CircleAlert size={14} /> “{resolvedKey}” already exists.
+              <CircleAlert size={14} /> “{resolvedKey}{t("” already exists.")}
             </p>
           )}
           {resolvedKey && Object.hasOwn(reserved, resolvedKey) && (
             <p className="configuration-inline-error">
-              <CircleAlert size={14} /> “{resolvedKey}” is reserved until the
-              pending deletion is saved.
+              <CircleAlert size={14} /> “{resolvedKey}{t("” is reserved until the pending deletion is saved.")}
             </p>
           )}
         </div>
         <div className="dialog__footer">
           <button type="button" className="button button--secondary" onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </button>
           <button type="submit" className="button button--primary" disabled={invalid}>
-            <Plus size={14} /> Add
+            <Plus size={14} />{" " + t("Add")}
           </button>
         </div>
       </form>
@@ -1209,20 +1211,20 @@ function RenameEntryDialog({
           </span>
           <div>
             <h2 id="configuration-rename-dialog-title">
-              Rename {kind} key
+              {t("Rename") + " "}{kind}{" " + t("key")}
             </h2>
           </div>
-          <button type="button" aria-label="Close" onClick={onCancel}>
+          <button type="button" aria-label={t("Close")} onClick={onCancel}>
             <X size={18} />
           </button>
         </div>
         <div className="dialog__body configuration-add-dialog__body">
-          <FormField label="Key">
+          <FormField label={t("Key")}>
             <TextInput autoFocus value={key} onChange={setKey} />
           </FormField>
           {validationError && (
             <p className="configuration-inline-error">
-              <CircleAlert size={14} /> {validationError}
+              <CircleAlert size={14} /> {t(validationError)}
             </p>
           )}
         </div>
@@ -1232,14 +1234,14 @@ function RenameEntryDialog({
             className="button button--secondary"
             onClick={onCancel}
           >
-            Cancel
+            {t("Cancel")}
           </button>
           <button
             type="submit"
             className="button button--primary"
             disabled={invalid}
           >
-            <Pencil size={14} /> Rename
+            <Pencil size={14} />{" " + t("Rename")}
           </button>
         </div>
       </form>
@@ -1251,9 +1253,9 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
   const connectorName = connector.name || "api";
   const reserved = ["default", "development"].includes(connectorKey);
   const heading = connectorKey === "default"
-    ? "Default connector"
+    ? t("Default connector")
     : connectorKey === "development"
-      ? "Development connector"
+      ? t("Development connector")
       : labelFromKey(connectorKey);
 
   return (
@@ -1268,14 +1270,14 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
             type="button"
             className="configuration-small-button danger"
             disabled={used}
-            title={used ? "This connector is used by an imported definition" : "Delete connector"}
+            title={used ? t("This connector is used by an imported definition") : t("Delete connector")}
             onClick={onDelete}
           >
-            <Trash2 size={13} /> Delete
+            <Trash2 size={13} />{" " + t("Delete")}
           </button>
         )}
       </div>
-      <FormField label="Adapter">
+      <FormField label={t("Adapter")}>
         <SelectInput
           value={connectorName}
           onChange={(value) => updateConnector((next) => {
@@ -1301,19 +1303,19 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
           })}
         >
           <option value="api">miniCMS API</option>
-          <option value="github">GitHub repository</option>
+          <option value="github">{t("GitHub repository")}</option>
         </SelectInput>
       </FormField>
       {connectorName === "api" ? (
         <>
-          <FormField label="API URL" optional={reserved}>
+          <FormField label={t("API URL")} optional={reserved}>
             <TextInput
               value={connector.api_url}
               placeholder={
                 connectorKey === "development"
-                  ? "Local API origin"
+                  ? t("Local API origin")
                   : connectorKey === "default"
-                    ? "Same origin"
+                    ? t("Same origin")
                     : "https://content.example.com"
               }
               onChange={(value) => updateConnector((next) => {
@@ -1321,7 +1323,7 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
               })}
             />
           </FormField>
-          <FormField label="Authentication">
+          <FormField label={t("Authentication")}>
             <SelectInput
               value={connector.authentication || "github"}
               onChange={(value) => updateConnector((next) => {
@@ -1334,11 +1336,11 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
               })}
             >
               <option value="github">GitHub</option>
-              <option value="password">Username and password</option>
+              <option value="password">{t("Username and password")}</option>
             </SelectInput>
           </FormField>
           {connector.authentication !== "password" && <FormField
-            label="Authentication URL"
+            label={t("Authentication URL")}
             optional={connectorKey === "development"}
           >
             <TextInput
@@ -1353,7 +1355,7 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
       ) : (
         <>
           <div className="configuration-entry-card__grid">
-            <FormField label="GitHub repository">
+            <FormField label={t("GitHub repository")}>
               <TextInput
                 value={connector.repo}
                 placeholder="owner/repository"
@@ -1362,7 +1364,7 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
                 })}
               />
             </FormField>
-            <FormField label="Branch">
+            <FormField label={t("Branch")}>
               <TextInput
                 value={connector.branch}
                 placeholder="main"
@@ -1372,7 +1374,7 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
               />
             </FormField>
           </div>
-          <FormField label="Authentication URL">
+          <FormField label={t("Authentication URL")}>
             <TextInput
               value={connector.base_url}
               placeholder="https://auth.example.com"
@@ -1381,7 +1383,7 @@ function ConnectorEditor({ connectorKey, connector = {}, used, updateConnector, 
               })}
             />
           </FormField>
-          <FormField label="GitHub API URL" optional>
+          <FormField label={t("GitHub API URL")} optional>
             <TextInput
               value={connector.api_root}
               placeholder="https://api.github.com"
@@ -1420,7 +1422,7 @@ function ReferenceSetEditor({
     <section className="configuration-card configuration-card--form">
       <div className="configuration-subheading">
         <div>
-          <strong>{referenceSet.label || labelFromKey(setKey)}</strong>
+          <strong>{t(referenceSet.label || labelFromKey(setKey))}</strong>
           <small><code>{setKey}</code></small>
         </div>
         <button
@@ -1428,11 +1430,11 @@ function ReferenceSetEditor({
           className="configuration-small-button danger"
           onClick={onDelete}
         >
-          <Trash2 size={13} /> Delete
+          <Trash2 size={13} />{" " + t("Delete")}
         </button>
       </div>
       <div className="configuration-entry-card__grid">
-        <FormField label="Label" optional>
+        <FormField label={t("Label")} optional>
           <TextInput
             value={referenceSet.label}
             onChange={(value) => updateReferenceSet((nextReferenceSet) => {
@@ -1440,23 +1442,23 @@ function ReferenceSetEditor({
             })}
           />
         </FormField>
-        <FormField label="Key">
+        <FormField label={t("Key")}>
           <code>{setKey}</code>
         </FormField>
       </div>
-      <FormField label="Included collections">
+      <FormField label={t("Included collections")}>
         <MultiChoice
           options={collectionOptions}
           value={referenceSet.collections ?? []}
-          emptyLabel="Add a collection before configuring a reference set."
+          emptyLabel={t("Add a collection before configuring a reference set.")}
           onChange={(value) => {
             if (value.length) updateCollections(value);
           }}
         />
       </FormField>
       <FormField
-        label="Item template"
-        hint="Use text and safe values such as {{number}}, {{ref}}, or {{record.properties.title}}."
+        label={t("Item template")}
+        hint={t("Use text and safe values such as {{number}}, {{ref}}, or {{record.properties.title}}.")}
       >
         <TextInput
           value={referenceSet.item_template}
@@ -1467,20 +1469,20 @@ function ReferenceSetEditor({
         />
       </FormField>
       <div className="configuration-entry-card__grid">
-        <FormField label="Number style">
+        <FormField label={t("Number style")}>
           <SelectInput
             value={configured.number_style}
             onChange={(value) => setDefaultAware("number_style", value)}
           >
             {REFERENCE_SET_NUMBER_STYLE_OPTIONS.map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>{t(label)}</option>
             ))}
           </SelectInput>
         </FormField>
         <FormField
-          label="Link field"
+          label={t("Link field")}
           optional
-          hint="A safe path such as record.properties.archive."
+          hint={t("A safe path such as record.properties.archive.")}
         >
           <TextInput
             value={referenceSet.link_field}
@@ -1490,31 +1492,31 @@ function ReferenceSetEditor({
             })}
           />
         </FormField>
-        <FormField label="Backlinks">
+        <FormField label={t("Backlinks")}>
           <SelectInput
             value={configured.backlinks}
             onChange={(value) => setDefaultAware("backlinks", value)}
           >
             {REFERENCE_SET_BACKLINK_OPTIONS.map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>{t(label)}</option>
             ))}
           </SelectInput>
         </FormField>
       </div>
       <div className="configuration-inline-setting">
-        <span><strong>Reuse one number per item</strong></span>
+        <span><strong>{t("Reuse one number per item")}</strong></span>
         <Switch
           checked={configured.deduplicate}
-          label={`${referenceSet.label || setKey} deduplicate references`}
+          label={t("{0} deduplicate references", [referenceSet.label || setKey])}
           onChange={(value) => setDefaultAware("deduplicate", value)}
         />
       </div>
       <div className="configuration-inline-setting">
         <span>
-          <strong>Scope and order</strong>
-          <small>Whole document, by first occurrence</small>
+          <strong>{t("Scope and order")}</strong>
+          <small>{t("Whole document, by first occurrence")}</small>
         </span>
-        <code>document</code>
+        <code>{t("document")}</code>
       </div>
     </section>
   );
@@ -1535,8 +1537,8 @@ function ReferenceSetsEditor({ site, collections, update, onDelete }) {
     <>
       <div className="configuration-subheading configuration-subheading--major">
         <div>
-          <strong>Reference sets</strong>
-          <small>Collect inline references for document-level lists.</small>
+          <strong>{t("Reference sets")}</strong>
+          <small>{t("Collect inline references for document-level lists.")}</small>
         </div>
       </div>
       {Object.entries(referenceSets).map(([setKey, referenceSet]) => (
@@ -1556,20 +1558,20 @@ function ReferenceSetsEditor({ site, collections, update, onDelete }) {
       ))}
       <section className="configuration-card configuration-card--form">
         <div className="configuration-subheading">
-          <div><strong>Add reference set</strong></div>
+          <div><strong>{t("Add reference set")}</strong></div>
         </div>
         <div className="configuration-entry-card__grid">
-          <FormField label="Name">
+          <FormField label={t("Name")}>
             <TextInput
               value={newName}
-              placeholder="Footnotes"
+              placeholder={t("Footnotes")}
               onChange={(value) => {
                 setNewName(value);
                 if (!keyEdited) setNewKey(slugifyKey(value, ""));
               }}
             />
           </FormField>
-          <FormField label="Key">
+          <FormField label={t("Key")}>
             <TextInput
               value={newKey}
               placeholder="footnotes"
@@ -1599,16 +1601,78 @@ function ReferenceSetsEditor({ site, collections, update, onDelete }) {
               setKeyEdited(false);
             }}
           >
-            <Plus size={14} /> Add reference set
+            <Plus size={14} />{" " + t("Add reference set")}
           </button>
         </div>
         {keyTaken && (
           <p className="configuration-inline-error">
-            <CircleAlert size={14} /> “{normalizedKey}” already exists.
+            <CircleAlert size={14} /> “{normalizedKey}{t("” already exists.")}
           </p>
         )}
       </section>
     </>
+  );
+}
+
+function EditorLabelTranslations({ labels, update }) {
+  const [language, setLanguage] = useState("de");
+  const [source, setSource] = useState("");
+  const [translation, setTranslation] = useState("");
+  const translations = labels?.[language] ?? {};
+  const canAdd = source.trim() && translation.trim() && !Object.hasOwn(translations, source);
+
+  function changeTranslation(message, value) {
+    update((next) => {
+      const nextLabels = { ...next.site.admin_labels };
+      const nextTranslations = { ...nextLabels[language], [message]: value };
+      if (value === undefined) delete nextTranslations[message];
+      if (Object.keys(nextTranslations).length) nextLabels[language] = nextTranslations;
+      else delete nextLabels[language];
+      setOptional(next.site, "admin_labels", Object.keys(nextLabels).length ? nextLabels : undefined);
+    });
+  }
+
+  return (
+    <AdvancedSection title={t("Editor label translations")}>
+      <FormField label={t("Language")}>
+        <SelectInput value={language} onChange={setLanguage}>
+          <LanguageOptions />
+        </SelectInput>
+      </FormField>
+      {Object.entries(translations).map(([message, value]) => (
+        <div className="configuration-entry-card__grid" key={message}>
+          <FormField label={message}>
+            <TextInput value={value} onChange={(next) => changeTranslation(message, next)} />
+          </FormField>
+          <button
+            type="button"
+            className="configuration-small-button"
+            aria-label={t("Delete translation for {0}", [message])}
+            onClick={() => changeTranslation(message)}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      ))}
+      <FormField label={t("Source text")} hint={t("Translate a label or help text by entering its exact wording.")}>
+        <TextInput value={source} onChange={setSource} />
+      </FormField>
+      <FormField label={t("Translation")}>
+        <TextInput value={translation} onChange={setTranslation} />
+      </FormField>
+      <button
+        type="button"
+        className="configuration-small-button"
+        disabled={!canAdd}
+        onClick={() => {
+          changeTranslation(source, translation);
+          setSource("");
+          setTranslation("");
+        }}
+      >
+        <Plus size={14} />{" " + t("Add translation")}
+      </button>
+    </AdvancedSection>
   );
 }
 
@@ -1647,10 +1711,10 @@ function SiteEditor({
     <div className="configuration-editor-pane">
       <SectionHeading
         icon={Settings2}
-        title="Project settings"
+        title={t("Project settings")}
       />
       <section className="configuration-card configuration-card--form">
-        <FormField label="Project name">
+        <FormField label={t("Project name")}>
           <TextInput
             value={site.name}
             onChange={(value) => update((next) => {
@@ -1658,7 +1722,7 @@ function SiteEditor({
             })}
           />
         </FormField>
-        <FormField label="Language">
+        <FormField label={t("Content language")}>
           <TextInput
             value={site.locale}
             onChange={(value) => update((next) => {
@@ -1667,19 +1731,30 @@ function SiteEditor({
             placeholder="en"
           />
         </FormField>
+        <FormField label={t("Default interface language")}>
+          <SelectInput
+            value={site.admin_locale || "en"}
+            onChange={(value) => update((next) => {
+              next.site.admin_locale = value;
+            })}
+          >
+            <LanguageOptions />
+          </SelectInput>
+        </FormField>
         {connectors.default?.name === "api" && <div className="configuration-inline-setting">
-          <span><strong>Site publishing</strong></span>
+          <span><strong>{t("Site publishing")}</strong></span>
           <Switch
             checked={site.publish === true}
-            label="Site publishing"
+            label={t("Site publishing")}
             onChange={(value) => update((next) => {
               setOptional(next.site, "publish", value ? true : undefined);
             })}
           />
         </div>}
       </section>
+      <EditorLabelTranslations labels={site.admin_labels} update={update} />
       <div className="configuration-subheading configuration-subheading--major">
-        <div><strong>Connectors</strong></div>
+        <div><strong>{t("Connectors")}</strong></div>
       </div>
       {Object.entries(connectors).map(([key, connector]) => (
         <ConnectorEditor
@@ -1701,8 +1776,8 @@ function SiteEditor({
         <section className="configuration-card configuration-card--form">
           <div className="configuration-subheading">
             <div>
-              <strong>Development connector</strong>
-              <small>Optional storage used only by an explicitly development-mode host.</small>
+              <strong>{t("Development connector")}</strong>
+              <small>{t("Optional storage used only by an explicitly development-mode host.")}</small>
             </div>
             <button
               type="button"
@@ -1712,17 +1787,17 @@ function SiteEditor({
                 next.connectors.development = { name: "api" };
               })}
             >
-              <Plus size={13} /> Add
+              <Plus size={13} />{" " + t("Add")}
             </button>
           </div>
         </section>
       )}
       <section className="configuration-card configuration-card--form">
         <div className="configuration-subheading">
-          <div><strong>Add named connector</strong></div>
+          <div><strong>{t("Add named connector")}</strong></div>
         </div>
         <div className="configuration-entry-card__grid">
-          <FormField label="Connector key">
+          <FormField label={t("Connector key")}>
             <TextInput
               value={newConnectorKey}
               placeholder="central_media"
@@ -1749,12 +1824,12 @@ function SiteEditor({
               setNewConnectorKey("");
             }}
           >
-            <Plus size={14} /> Add connector
+            <Plus size={14} />{" " + t("Add connector")}
           </button>
         </div>
         {connectorKeyTaken && (
           <p className="configuration-inline-error">
-            <CircleAlert size={14} /> “{normalizedConnectorKey}” already exists.
+            <CircleAlert size={14} /> “{normalizedConnectorKey}{t("” already exists.")}
           </p>
         )}
       </section>
@@ -1764,9 +1839,9 @@ function SiteEditor({
         update={update}
         onDelete={onDeleteReferenceSet}
       />
-      <AdvancedSection title="Image processing">
+      <AdvancedSection title={t("Image processing")}>
         <div className="configuration-entry-card__grid">
-          <FormField label="Maximum width">
+          <FormField label={t("Maximum width")}>
             <TextInput
               type="number"
               min="1"
@@ -1777,7 +1852,7 @@ function SiteEditor({
               })}
             />
           </FormField>
-          <FormField label="Maximum height">
+          <FormField label={t("Maximum height")}>
             <TextInput
               type="number"
               min="1"
@@ -1789,7 +1864,7 @@ function SiteEditor({
             />
           </FormField>
         </div>
-        <FormField label="Resize fit">
+        <FormField label={t("Resize fit")}>
           <SelectInput
             value={imageProcessing.fit}
             onChange={(value) => updateImageProcessing((next) => {
@@ -1802,7 +1877,7 @@ function SiteEditor({
           </SelectInput>
         </FormField>
         <div className="configuration-entry-card__grid">
-          <FormField label="Output format">
+          <FormField label={t("Output format")}>
             <SelectInput
               value={imageProcessing.format}
               onChange={(value) => updateImageProcessing((next) => {
@@ -1814,7 +1889,7 @@ function SiteEditor({
               ))}
             </SelectInput>
           </FormField>
-          <FormField label="Output quality">
+          <FormField label={t("Output quality")}>
             <TextInput
               type="number"
               min="1"
@@ -1826,7 +1901,7 @@ function SiteEditor({
             />
           </FormField>
         </div>
-        <FormField label="Cache schema">
+        <FormField label={t("Cache schema")}>
           <TextInput
             value={imageProcessing.cache.schema}
             onChange={(value) => updateImageProcessing((next) => {
@@ -1850,7 +1925,7 @@ function SelectOptionsEditor({ options = [], onChange }) {
     <div className="configuration-options">
       <div className="configuration-subheading">
         <div>
-          <strong>Dropdown options</strong>
+          <strong>{t("Dropdown options")}</strong>
         </div>
         <button
           type="button"
@@ -1859,12 +1934,12 @@ function SelectOptionsEditor({ options = [], onChange }) {
             onChange([...normalized, { label: "New option", value: "new_option" }])
           }
         >
-          <Plus size={13} /> Add option
+          <Plus size={13} />{" " + t("Add option")}
         </button>
       </div>
       <ConfigurationDndList
         className="configuration-option-list"
-        ariaLabel="Dropdown options"
+        ariaLabel={t("Dropdown options")}
         items={normalized.map((option, index) => ({
           id: `option-${index}`,
           label: option.label || option.value || `Option ${index + 1}`
@@ -1879,8 +1954,8 @@ function SelectOptionsEditor({ options = [], onChange }) {
             <div className="configuration-option-row">
               <TextInput
                 value={option.label}
-                aria-label={`Option ${index + 1} label`}
-                placeholder="Editor label"
+                aria-label={t("Option {0} label", [index + 1])}
+                placeholder={t("Editor label")}
                 onChange={(value) =>
                   onChange(normalized.map((item, itemIndex) =>
                     itemIndex === index ? { ...item, label: value } : item
@@ -1889,7 +1964,7 @@ function SelectOptionsEditor({ options = [], onChange }) {
               />
               <TextInput
                 value={option.value}
-                aria-label={`Option ${index + 1} value`}
+                aria-label={t("Option {0} value", [index + 1])}
                 placeholder="stored_value"
                 onChange={(value) =>
                   onChange(normalized.map((item, itemIndex) =>
@@ -1900,7 +1975,7 @@ function SelectOptionsEditor({ options = [], onChange }) {
               <EntryActions
                 count={normalized.length}
                 dragHandleProps={dragHandleProps}
-                dragLabel={option.label || `option ${index + 1}`}
+                dragLabel={t(option.label) || t("Option {0}", [index + 1])}
                 onDuplicate={() => {
                   const nextOptions = [...normalized];
                   nextOptions.splice(index + 1, 0, {
@@ -1921,7 +1996,7 @@ function SelectOptionsEditor({ options = [], onChange }) {
         }}
       </ConfigurationDndList>
       {!normalized.length && (
-        <p className="configuration-muted">No options yet.</p>
+        <p className="configuration-muted">{t("No options yet.")}</p>
       )}
     </div>
   );
@@ -1943,13 +2018,13 @@ function AcceptedFileTypesEditor({ value, onChange }) {
     <div className="configuration-options configuration-accept-types">
       <div className="configuration-subheading">
         <div>
-          <strong>Accepted file types</strong>
+          <strong>{t("Accepted file types")}</strong>
         </div>
         <span className="configuration-add-field configuration-accept-types__add">
           <TextInput
             value={newType}
-            aria-label="File type to add"
-            placeholder="image/svg+xml or .svg"
+            aria-label={t("File type to add")}
+            placeholder={t("image/svg+xml or .svg")}
             onChange={setNewType}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || !canAdd) return;
@@ -1967,13 +2042,13 @@ function AcceptedFileTypesEditor({ value, onChange }) {
               setNewType("");
             }}
           >
-            <Plus size={13} /> Add type
+            <Plus size={13} />{" " + t("Add type")}
           </button>
         </span>
       </div>
       <ConfigurationDndList
         className="configuration-accept-list"
-        ariaLabel="Accepted file types"
+        ariaLabel={t("Accepted file types")}
         items={accepted.map((token, index) => ({
           id: `accepted-type-${index}`,
           label: token || `File type ${index + 1}`
@@ -1986,8 +2061,8 @@ function AcceptedFileTypesEditor({ value, onChange }) {
           <div className="configuration-accept-row">
             <TextInput
               value={accepted[index]}
-              aria-label={`Accepted file type ${index + 1}`}
-              placeholder="image/png or .png"
+              aria-label={t("Accepted file type {0}", [index + 1])}
+              placeholder={t("image/png or .png")}
               onChange={(token) =>
                 onChange(accepted.map((current, itemIndex) =>
                   itemIndex === index ? token : current
@@ -1997,7 +2072,7 @@ function AcceptedFileTypesEditor({ value, onChange }) {
             <EntryActions
               count={accepted.length}
               dragHandleProps={dragHandleProps}
-              dragLabel={accepted[index] || `file type ${index + 1}`}
+              dragLabel={accepted[index] || t("File type {0}", [index + 1])}
               onDelete={() =>
                 onChange(accepted.filter((_, itemIndex) => itemIndex !== index))
               }
@@ -2006,7 +2081,7 @@ function AcceptedFileTypesEditor({ value, onChange }) {
         )}
       </ConfigurationDndList>
       {!accepted.length && (
-        <p className="configuration-muted">No file types yet.</p>
+        <p className="configuration-muted">{t("No file types yet.")}</p>
       )}
     </div>
   );
@@ -2027,7 +2102,7 @@ function FieldEditor({
 }) {
   const widget = field.widget || "string";
   const widgetLabel =
-    WIDGET_OPTIONS.find(([value]) => value === widget)?.[1] || widget;
+    t(WIDGET_OPTIONS.find(([value]) => value === widget)?.[1]) || widget;
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const targetCollection = collections[field.collection];
@@ -2118,28 +2193,30 @@ function FieldEditor({
           className="configuration-entry-card__toggle"
           aria-expanded={open}
           aria-controls={bodyId}
-          aria-label={`${field.label || labelFromKey(fieldKey)}, ${widgetLabel}${
-            field.required !== true ? ", optional" : ""
-          }`}
+          aria-label={[
+            t(field.label || labelFromKey(fieldKey)),
+            widgetLabel,
+            field.required !== true && t("Optional")
+          ].filter(Boolean).join(", ")}
           onClick={() => setOpen((value) => !value)}
         >
           <span className="configuration-entry-card__identity">
             <FileCog size={15} aria-hidden="true" />
             <span>
-              <strong>{field.label || labelFromKey(fieldKey)}</strong>
+              <strong>{t(field.label || labelFromKey(fieldKey))}</strong>
               <code>{fieldKey}</code>
             </span>
           </span>
           <span className="configuration-entry-card__badges" aria-hidden="true">
             <i>{widgetLabel}</i>
-            {field.required !== true && <i>Optional</i>}
+            {field.required !== true && <i>{t("Optional")}</i>}
           </span>
           <ChevronDown size={15} aria-hidden="true" />
         </button>
         <EntryActions
           count={count}
           dragHandleProps={dragHandleProps}
-          dragLabel={field.label || labelFromKey(fieldKey)}
+          dragLabel={t(field.label || labelFromKey(fieldKey))}
           onDuplicate={onDuplicate}
           onDelete={onDelete}
         />
@@ -2147,7 +2224,7 @@ function FieldEditor({
       {open && (
         <div id={bodyId} className="configuration-entry-card__body">
       <div className="configuration-entry-card__grid">
-        <FormField label="Label">
+        <FormField label={t("Label")}>
           <TextInput
             value={field.label}
             onChange={(value) => onChange((nextField) => {
@@ -2155,7 +2232,7 @@ function FieldEditor({
             })}
           />
         </FormField>
-        <FormField label="Input type">
+        <FormField label={t("Input type")}>
           <SelectInput
             value={widget}
             onChange={(value) => onChange((nextField) => {
@@ -2209,18 +2286,18 @@ function FieldEditor({
             })}
           >
             {WIDGET_OPTIONS.map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>{t(label)}</option>
             ))}
           </SelectInput>
         </FormField>
       </div>
       <div className="configuration-inline-setting">
         <span>
-          <strong>Required</strong>
+          <strong>{t("Required")}</strong>
         </span>
         <Switch
           checked={field.required === true}
-          label={`${field.label || fieldKey} required`}
+          label={t("{0} required", [field.label || fieldKey])}
           onChange={(checked) => onChange((nextField) => {
             if (checked) nextField.required = true;
             else delete nextField.required;
@@ -2242,7 +2319,7 @@ function FieldEditor({
         />
       )}
       {widget === "slug" && (
-        <FormField label="Slug pattern">
+        <FormField label={t("Slug pattern")}>
           <TextInput
             value={field.template}
             placeholder="{{title}}-{{field2}}"
@@ -2253,7 +2330,7 @@ function FieldEditor({
         </FormField>
       )}
       {["image", "file"].includes(widget) && (
-        <FormField label="Media storage folder">
+        <FormField label={t("Media storage folder")}>
           <TextInput
             value={field.media_folder}
             placeholder="content/media"
@@ -2267,12 +2344,12 @@ function FieldEditor({
         <div className="configuration-options">
           <div className="configuration-inline-setting">
             <span>
-              <strong>Internal content links</strong>
+              <strong>{t("Internal content links")}</strong>
             </span>
             <Switch
               checked={Boolean(urlInternalLinks)}
               disabled={!internalLinkCollectionOptions.length}
-              label={`${field.label || fieldKey} internal content links`}
+              label={t("{0} internal content links", [field.label || fieldKey])}
               onChange={(checked) => onChange((nextField) => {
                 if (!checked) {
                   delete nextField.internal_links;
@@ -2287,7 +2364,7 @@ function FieldEditor({
             />
           </div>
           {urlInternalLinks && (
-            <FormField label="Linkable collections">
+            <FormField label={t("Linkable collections")}>
               <MultiChoice
                 options={internalLinkCollectionOptions}
                 value={urlInternalLinks.collections ?? []}
@@ -2307,12 +2384,12 @@ function FieldEditor({
         <div className="configuration-options">
           <div className="configuration-inline-setting">
             <span>
-              <strong>Internal content links</strong>
+              <strong>{t("Internal content links")}</strong>
             </span>
             <Switch
               checked={Boolean(internalLinks)}
               disabled={!internalLinkCollectionOptions.length}
-              label={`${field.label || fieldKey} internal content links`}
+              label={t("{0} internal content links", [field.label || fieldKey])}
               onChange={(checked) => onChange((nextField) => {
                 if (!checked) {
                   delete nextField.blocknote?.internal_links;
@@ -2331,7 +2408,7 @@ function FieldEditor({
             />
           </div>
           {internalLinks && (
-            <FormField label="Linkable collections">
+            <FormField label={t("Linkable collections")}>
               <MultiChoice
                 options={internalLinkCollectionOptions}
                 value={internalLinks.collections ?? []}
@@ -2352,11 +2429,11 @@ function FieldEditor({
           )}
           <div className="configuration-inline-setting">
             <span>
-              <strong>Inline collection references</strong>
+              <strong>{t("Inline collection references")}</strong>
             </span>
             <Switch
               checked={Boolean(inlineReference)}
-              label={`${field.label || fieldKey} inline collection references`}
+              label={t("{0} inline collection references", [field.label || fieldKey])}
               onChange={(checked) => onChange((nextField) => {
                 if (!checked) {
                   delete nextField.blocknote?.inline_reference;
@@ -2374,7 +2451,7 @@ function FieldEditor({
           </div>
           {inlineReference && (
             <div className="configuration-entry-card__grid">
-              <FormField label="Referenced collection">
+              <FormField label={t("Referenced collection")}>
                 <SelectInput
                   value={inlineReference.collection}
                   onChange={(value) => onChange((nextField) => {
@@ -2392,13 +2469,13 @@ function FieldEditor({
                 >
                   {Object.entries(collections).map(([key, collection]) => (
                     <option key={key} value={key}>
-                      {collection.label || key}
+                      {t(collection.label || key)}
                     </option>
                   ))}
                 </SelectInput>
               </FormField>
               {inlineReferenceCollection && (
-                <FormField label="Displayed text field" optional>
+                <FormField label={t("Displayed text field")} optional>
                   <SelectInput
                     value={inlineReference.preview_field ?? ""}
                     onChange={(value) => onChange((nextField) => {
@@ -2409,17 +2486,17 @@ function FieldEditor({
                       );
                     })}
                   >
-                    <option value="">Use the collection title</option>
+                    <option value="">{t("Use the collection title")}</option>
                     {inlineReferenceFields.map(([key, label]) => (
-                      <option key={key} value={key}>{label}</option>
+                      <option key={key} value={key}>{t(label)}</option>
                     ))}
                     {SYSTEM_FIELD_OPTIONS.map(([key, label]) => (
-                      <option key={key} value={key}>{label}</option>
+                      <option key={key} value={key}>{t(label)}</option>
                     ))}
                   </SelectInput>
                 </FormField>
               )}
-              <FormField label="Reference set" optional>
+              <FormField label={t("Reference set")} optional>
                 <SelectInput
                   value={inlineReference.reference_set ?? ""}
                   onChange={(value) => onChange((nextField) => {
@@ -2430,10 +2507,10 @@ function FieldEditor({
                     );
                   })}
                 >
-                  <option value="">No collected list</option>
+                  <option value="">{t("No collected list")}</option>
                   {compatibleReferenceSets.map(([key, referenceSet]) => (
                     <option key={key} value={key}>
-                      {referenceSet.label || labelFromKey(key)}
+                      {t(referenceSet.label || labelFromKey(key))}
                     </option>
                   ))}
                 </SelectInput>
@@ -2445,7 +2522,7 @@ function FieldEditor({
       {["reference", "tags"].includes(widget) && (
         <div className="configuration-entry-card__grid">
           <FormField
-            label={widget === "tags" ? "Tag collection" : "Referenced collection"}
+            label={widget === "tags" ? t("Tag collection") : t("Referenced collection")}
           >
             <SelectInput
               value={field.collection}
@@ -2456,14 +2533,14 @@ function FieldEditor({
                 delete nextField.selections;
               })}
             >
-              <option value="">Choose a collection…</option>
+              <option value="">{t("Choose a collection…")}</option>
               {Object.entries(collections).map(([key, collection]) => (
-                <option key={key} value={key}>{collection.label || key}</option>
+                <option key={key} value={key}>{t(collection.label || key)}</option>
               ))}
             </SelectInput>
           </FormField>
           {widget === "reference" && targetCollection && (
-            <FormField label="Allowed record types" optional>
+            <FormField label={t("Allowed record types")} optional>
               <MultiChoice
                 options={targetTypeOptions}
                 value={field.allowed_types ?? []}
@@ -2477,7 +2554,7 @@ function FieldEditor({
           {widget === "reference" &&
             field.multiple !== true &&
             targetReferenceSelections.length > 0 && (
-              <FormField label="Reference selections" optional>
+              <FormField label={t("Reference selections")} optional>
                 <MultiChoice
                   options={targetReferenceSelections}
                   value={field.selections ?? []}
@@ -2504,10 +2581,10 @@ function FieldEditor({
       )}
       {["reference", "image"].includes(widget) && (
         <div className="configuration-inline-setting">
-          <span><strong>{widget === "image" ? "Allow multiple images" : "Allow multiple selections"}</strong></span>
+          <span><strong>{widget === "image" ? t("Allow multiple images") : t("Allow multiple selections")}</strong></span>
           <Switch
             checked={field.multiple === true}
-            label={`${field.label || fieldKey} allow multiple selections`}
+            label={t("{0} allow multiple selections", [field.label || fieldKey])}
             onChange={(checked) => onChange((nextField) => {
               if (checked) {
                 nextField.multiple = true;
@@ -2521,7 +2598,7 @@ function FieldEditor({
         </div>
       )}
       <AdvancedSection
-        title="Advanced field settings"
+        title={t("Advanced field settings")}
       >
         {field.widget === "image" && (
           <ImageRenderingEditor
@@ -2532,7 +2609,7 @@ function FieldEditor({
             })}
           />
         )}
-        <FormField label="Help text" optional>
+        <FormField label={t("Help text")} optional>
           <TextInput
             value={field.hint}
             onChange={(value) => onChange((nextField) => {
@@ -2543,10 +2620,10 @@ function FieldEditor({
         {conditionFields.length > 0 && (
           <>
             <div className="configuration-inline-setting">
-              <span><strong>Conditional visibility</strong></span>
+              <span><strong>{t("Conditional visibility")}</strong></span>
               <Switch
                 checked={Boolean(field.visible_when)}
-                label={`${field.label || fieldKey} conditional visibility`}
+                label={t("{0} conditional visibility", [field.label || fieldKey])}
                 onChange={(checked) => onChange((nextField) => {
                   if (!checked) {
                     delete nextField.visible_when;
@@ -2562,7 +2639,7 @@ function FieldEditor({
             </div>
             {field.visible_when && (
               <div className="configuration-entry-card__grid">
-                <FormField label="Show when field">
+                <FormField label={t("Show when field")}>
                   <SelectInput
                     value={field.visible_when.field}
                     onChange={(value) => onChange((nextField) => {
@@ -2574,12 +2651,12 @@ function FieldEditor({
                   >
                     {conditionFields.map(([key, candidate]) => (
                       <option key={key} value={key}>
-                        {candidate.label || labelFromKey(key)}
+                        {t(candidate.label || labelFromKey(key))}
                       </option>
                     ))}
                   </SelectInput>
                 </FormField>
-                <FormField label="Required value">
+                <FormField label={t("Required value")}>
                   {conditionField?.widget === "boolean" ? (
                     <SelectInput
                       value={String(field.visible_when.equals)}
@@ -2587,8 +2664,8 @@ function FieldEditor({
                         nextField.visible_when.equals = value === "true";
                       })}
                     >
-                      <option value="true">On</option>
-                      <option value="false">Off</option>
+                      <option value="true">{t("On")}</option>
+                      <option value="false">{t("Off")}</option>
                     </SelectInput>
                   ) : conditionField?.widget === "select" ? (
                     <SelectInput
@@ -2623,24 +2700,24 @@ function FieldEditor({
         )}
         {widget === "boolean" ? (
           <div className="configuration-inline-setting">
-            <span><strong>Default value</strong></span>
+            <span><strong>{t("Default value")}</strong></span>
             <Switch
               checked={Boolean(field.default)}
-              label={`${field.label || fieldKey} default`}
+              label={t("{0} default", [field.label || fieldKey])}
               onChange={(checked) => onChange((nextField) => {
                 nextField.default = checked;
               })}
             />
           </div>
         ) : widget === "select" ? (
-          <FormField label="Default option" optional>
+          <FormField label={t("Default option")} optional>
             <SelectInput
               value={field.default}
               onChange={(value) => onChange((nextField) => {
                 setOptional(nextField, "default", value);
               })}
             >
-              <option value="">No default</option>
+              <option value="">{t("No default")}</option>
               {(field.options ?? []).map((option) => {
                 const item = typeof option === "object"
                   ? option
@@ -2650,11 +2727,11 @@ function FieldEditor({
             </SelectInput>
           </FormField>
         ) : widget === "url" && internalUrlDefault ? (
-          <FormField label="Default value" optional>
+          <FormField label={t("Default value")} optional>
             <div className="configuration-inline-setting">
               <span>
                 <strong>{resolvedUrlLabel(field.default)}</strong>
-                <small>Stable content link</small>
+                <small>{t("Stable content link")}</small>
               </span>
               <button
                 type="button"
@@ -2662,7 +2739,7 @@ function FieldEditor({
                   delete nextField.default;
                 })}
               >
-                Clear
+                {t("Clear")}
               </button>
             </div>
           </FormField>
@@ -2670,10 +2747,10 @@ function FieldEditor({
           <FormField
             label={
               ["image", "file"].includes(widget)
-                ? "Default media path"
+                ? t("Default media path")
                 : widget === "reference"
-                  ? "Default reference value"
-                  : "Default value"
+                  ? t("Default reference value")
+                  : t("Default value")
             }
             optional
           >
@@ -2692,7 +2769,7 @@ function FieldEditor({
                     ? "/media/example.jpg"
                     : "/media/example.pdf"
                   : widget === "reference"
-                    ? "Stored reference value"
+                    ? t("Stored reference value")
                     : widget === "url"
                       ? "https://example.com"
                     : undefined
@@ -2718,7 +2795,7 @@ function FieldEditor({
         )}
         {widget === "reference" && (
           <FormField
-            label="Stored reference field"
+            label={t("Stored reference field")}
             optional
           >
             <SelectInput
@@ -2727,12 +2804,12 @@ function FieldEditor({
                 setOptional(nextField, "value_field", value);
               })}
             >
-              <option value="">Use the collection default</option>
+              <option value="">{t("Use the collection default")}</option>
               {targetFields.map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
+                <option key={key} value={key}>{t(label)}</option>
               ))}
               {SYSTEM_FIELD_OPTIONS.map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
+                <option key={key} value={key}>{t(label)}</option>
               ))}
             </SelectInput>
           </FormField>
@@ -2740,11 +2817,11 @@ function FieldEditor({
         {!isGeneratedIdWidget(widget) && (
           <div className="configuration-inline-setting">
             <span>
-              <strong>Read only</strong>
+              <strong>{t("Read only")}</strong>
             </span>
             <Switch
               checked={field.readonly === true}
-              label={`${field.label || fieldKey} read only`}
+              label={t("{0} read only", [field.label || fieldKey])}
               onChange={(checked) => onChange((nextField) => {
                 if (checked) nextField.readonly = true;
                 else delete nextField.readonly;
@@ -2755,11 +2832,11 @@ function FieldEditor({
         {isGeneratedIdWidget(widget) && (
           <div className="configuration-inline-setting">
             <span>
-              <strong>Read only</strong>
+              <strong>{t("Read only")}</strong>
             </span>
             <Switch
               checked={field.readonly !== false}
-              label={`${field.label || fieldKey} read only`}
+              label={t("{0} read only", [field.label || fieldKey])}
               onChange={(checked) => onChange((nextField) => {
                 nextField.readonly = checked;
               })}
@@ -2822,7 +2899,7 @@ function SlotDefaultPropertyEditor({
     control = (
       <Switch
         checked={value === true}
-        label={`${field.label || labelFromKey(fieldKey)} initial value`}
+        label={t("{0} initial value", [t(field.label || labelFromKey(fieldKey))])}
         onChange={updateValue}
       />
     );
@@ -2840,7 +2917,7 @@ function SlotDefaultPropertyEditor({
       >
         {options.map((option, index) => (
           <option key={`${index}:${String(option.value)}`} value={String(index)}>
-            {option.label}
+            {t(option.label)}
           </option>
         ))}
       </SelectInput>
@@ -2850,10 +2927,10 @@ function SlotDefaultPropertyEditor({
       <div className="configuration-inline-setting">
         <span>
           <strong>{resolvedUrlLabel(value)}</strong>
-          <small>Stable content link</small>
+          <small>{t("Stable content link")}</small>
         </span>
         <button type="button" onClick={() => updateValue("")}>
-          Use web URL
+          {t("Use web URL")}
         </button>
       </div>
     );
@@ -2883,12 +2960,12 @@ function SlotDefaultPropertyEditor({
     <div className="configuration-slot-default__property">
       <div className="configuration-inline-setting">
         <span>
-          <strong>{field.label || labelFromKey(fieldKey)}</strong>
+          <strong>{t(field.label || labelFromKey(fieldKey))}</strong>
           <small>{fieldKey}</small>
         </span>
         <Switch
           checked={enabled}
-          label={`Set initial ${field.label || labelFromKey(fieldKey)}`}
+          label={t("Set initial {0}", [t(field.label || labelFromKey(fieldKey))])}
           onChange={(checked) => onChange((nextTemplate) => {
             if (checked) {
               nextTemplate.properties ??= {};
@@ -2936,18 +3013,18 @@ function SlotEditor({
         <span className="configuration-entry-card__identity">
           <FolderTree size={15} />
           <span>
-            <strong>{slot.label || labelFromKey(slotKey)}</strong>
+            <strong>{t(slot.label || labelFromKey(slotKey))}</strong>
             <code>{slotKey}</code>
           </span>
         </span>
         <EntryActions
           count={count}
           dragHandleProps={dragHandleProps}
-          dragLabel={slot.label || labelFromKey(slotKey)}
+          dragLabel={t(slot.label || labelFromKey(slotKey))}
           onDelete={onDelete}
         />
       </div>
-      <FormField label="Label">
+      <FormField label={t("Label")}>
         <TextInput
           value={slot.label}
           onChange={(value) => onChange((nextSlot) => {
@@ -2955,7 +3032,7 @@ function SlotEditor({
           })}
         />
       </FormField>
-      <FormField label="Allowed content types">
+      <FormField label={t("Allowed content types")}>
         <MultiChoice
           options={Object.entries(nodeTypes).map(([key, type]) => [
             key,
@@ -2973,7 +3050,7 @@ function SlotEditor({
         />
       </FormField>
       <div className="configuration-entry-card__grid">
-        <FormField label="Minimum items" optional>
+        <FormField label={t("Minimum items")} optional>
           <TextInput
             type="number"
             min="0"
@@ -2983,7 +3060,7 @@ function SlotEditor({
             })}
           />
         </FormField>
-        <FormField label="Maximum items" optional>
+        <FormField label={t("Maximum items")} optional>
           <TextInput
             type="number"
             min="1"
@@ -3005,8 +3082,8 @@ function SlotEditor({
       <div className="configuration-slot-defaults">
         <div className="configuration-subheading">
           <div>
-            <strong>Initial content</strong>
-            <small>Created in order whenever this content type is inserted.</small>
+            <strong>{t("Initial content")}</strong>
+            <small>{t("Created in order whenever this content type is inserted.")}</small>
           </div>
           <button
             type="button"
@@ -3016,12 +3093,12 @@ function SlotEditor({
               nextDefaults.push({ type: defaultType });
             })}
           >
-            <Plus size={13} /> Add item
+            <Plus size={13} />{" " + t("Add item")}
           </button>
         </div>
         <ConfigurationDndList
           className="configuration-slot-default-list"
-          ariaLabel={`${slot.label || labelFromKey(slotKey)} initial content`}
+          ariaLabel={t("{0} initial content", [t(slot.label || labelFromKey(slotKey))])}
           items={defaults.map((template, index) => ({
             id: `default-${index}`,
             label: nodeTypes[template.type]?.label || template.type
@@ -3051,7 +3128,7 @@ function SlotEditor({
                 <div className="configuration-slot-default__top">
                   <SelectInput
                     value={template.type}
-                    aria-label={`Initial item ${index + 1} content type`}
+                    aria-label={t("Initial item {0} content type", [index + 1])}
                     onChange={(type) => updateTemplate((nextTemplate) => {
                       nextTemplate.type = type;
                       delete nextTemplate.properties;
@@ -3086,7 +3163,7 @@ function SlotEditor({
           }}
         </ConfigurationDndList>
         {!defaults.length && (
-          <p className="configuration-muted">No initial content.</p>
+          <p className="configuration-muted">{t("No initial content.")}</p>
         )}
       </div>
     </article>
@@ -3134,17 +3211,17 @@ function InspectorFieldsEditor({ references = [], fields, onChange }) {
     <div className="configuration-inspector-fields">
       <div className="configuration-subheading">
         <div>
-          <strong>Fields</strong>
+          <strong>{t("Fields")}</strong>
         </div>
         <span className="configuration-add-field">
           <SelectInput
             value={resolvedNewField}
-            aria-label="Field to add"
+            aria-label={t("Field to add")}
             disabled={!availableOptions.length}
             onChange={setNewField}
           >
             {availableOptions.map(([key, label]) => (
-              <option key={key} value={key}>{label}</option>
+              <option key={key} value={key}>{key.startsWith("$") ? t(label) : label}</option>
             ))}
           </SelectInput>
           <button
@@ -3156,13 +3233,13 @@ function InspectorFieldsEditor({ references = [], fields, onChange }) {
               setNewField("");
             }}
           >
-            <Plus size={13} /> Add field
+            <Plus size={13} />{" " + t("Add field")}
           </button>
         </span>
       </div>
       <ConfigurationDndList
         className="configuration-inspector-field-list"
-        ariaLabel="Inspector fields"
+        ariaLabel={t("Inspector fields")}
         items={references.map((reference, index) => {
           const configured = normalizeFieldReference(reference);
           return {
@@ -3194,7 +3271,7 @@ function InspectorFieldsEditor({ references = [], fields, onChange }) {
               }
             />
             <div className="configuration-entry-card__grid">
-              <FormField label="Field">
+              <FormField label={t("Field")}>
                 <SelectInput
                   value={configured.field}
                   onChange={(value) => updateReference(index, (nextReference) => {
@@ -3203,19 +3280,19 @@ function InspectorFieldsEditor({ references = [], fields, onChange }) {
                     else delete nextReference.mode;
                   })}
                 >
-                  <optgroup label="Content fields">
+                  <optgroup label={t("Content fields")}>
                     {fields.map(([key, label]) => (
-                      <option key={key} value={key}>{label}</option>
+                      <option key={key} value={key}>{t(label)}</option>
                     ))}
                   </optgroup>
-                  <optgroup label="System information">
+                  <optgroup label={t("System information")}>
                     {SYSTEM_FIELD_OPTIONS.map(([key, label]) => (
-                      <option key={key} value={key}>{label}</option>
+                      <option key={key} value={key}>{t(label)}</option>
                     ))}
                   </optgroup>
                 </SelectInput>
               </FormField>
-              <FormField label="Custom label" optional>
+              <FormField label={t("Custom label")} optional>
                 <TextInput
                   value={configured.label}
                   onChange={(value) => updateReference(index, (nextReference) => {
@@ -3225,7 +3302,7 @@ function InspectorFieldsEditor({ references = [], fields, onChange }) {
               </FormField>
             </div>
             {(fields.find(([key]) => key === configured.field)?.[2] === "image" || configured.image_rendering) && (
-              <AdvancedSection title="Image rendering">
+              <AdvancedSection title={t("Image rendering")}>
                 <ImageRenderingEditor
                   inherited
                   value={configured.image_rendering}
@@ -3241,7 +3318,7 @@ function InspectorFieldsEditor({ references = [], fields, onChange }) {
         }}
       </ConfigurationDndList>
       {!references.length && (
-        <p className="configuration-muted">No fields assigned yet.</p>
+        <p className="configuration-muted">{t("No fields assigned yet.")}</p>
       )}
     </div>
   );
@@ -3259,7 +3336,7 @@ function InspectorPanelEditor({
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const groupCount = Object.keys(panel.groups ?? {}).length;
-  const panelLabel = panel.label || labelFromKey(panelKey);
+  const panelLabel = t(panel.label || labelFromKey(panelKey));
 
   return (
     <article className={cx("configuration-layout-panel", open && "is-open")}>
@@ -3269,7 +3346,7 @@ function InspectorPanelEditor({
           className="configuration-entry-card__toggle"
           aria-expanded={open}
           aria-controls={bodyId}
-          aria-label={`${panelLabel}, ${groupCount} ${groupCount === 1 ? "group" : "groups"}`}
+          aria-label={`${panelLabel}, ${groupCount} ${groupCount === 1 ? t("group") : t("groups")}`}
           onClick={() => setOpen((value) => !value)}
         >
           <span className="configuration-entry-card__identity">
@@ -3280,7 +3357,7 @@ function InspectorPanelEditor({
             </span>
           </span>
           <span className="configuration-entry-card__badges" aria-hidden="true">
-            <i>{groupCount} {groupCount === 1 ? "group" : "groups"}</i>
+            <i>{groupCount} {groupCount === 1 ? t("group") : t("groups")}</i>
           </span>
           <ChevronDown size={15} aria-hidden="true" />
         </button>
@@ -3295,7 +3372,7 @@ function InspectorPanelEditor({
       </div>
       {open && (
         <div id={bodyId} className="configuration-entry-card__body">
-          <FormField label="Panel label">
+          <FormField label={t("Panel label")}>
             <TextInput
               value={panel.label}
               onChange={(value) => updateType((nextType) => {
@@ -3305,22 +3382,22 @@ function InspectorPanelEditor({
           </FormField>
           <div className="configuration-subheading">
             <div>
-              <strong>Groups</strong>
+              <strong>{t("Groups")}</strong>
             </div>
             <button
               type="button"
               className="configuration-small-button"
               onClick={() => onAdd({ kind: "group", panelKey })}
             >
-              <Plus size={13} /> Add group
+              <Plus size={13} />{" " + t("Add group")}
             </button>
           </div>
           <ConfigurationDndList
             className="configuration-group-list"
-            ariaLabel={`${panelLabel} groups`}
+            ariaLabel={t("{0} groups", [panelLabel])}
             items={Object.entries(panel.groups ?? {}).map(([groupKey, group]) => ({
               id: groupKey,
-              label: group.label || labelFromKey(groupKey)
+              label: t(group.label || labelFromKey(groupKey))
             }))}
             onReorder={(sourceIndex, destinationIndex) => updateType((nextType) => {
               const groupKey = Object.keys(panel.groups ?? {})[sourceIndex];
@@ -3336,20 +3413,20 @@ function InspectorPanelEditor({
                 <div className="configuration-layout-group">
                   <div className="configuration-layout-group__top">
                     <span>
-                      <strong>{group.label || labelFromKey(groupKey)}</strong>
+                      <strong>{t(group.label || labelFromKey(groupKey))}</strong>
                       <code>{groupKey}</code>
                     </span>
                     <EntryActions
                       count={groupCount}
                       dragHandleProps={groupDragHandleProps}
-                      dragLabel={group.label || labelFromKey(groupKey)}
+                      dragLabel={t(group.label || labelFromKey(groupKey))}
                       onDelete={() => updateType((nextType) => {
                         delete nextType.views.detail.panels[panelKey].groups[groupKey];
                       })}
                     />
                   </div>
                   <div className="configuration-entry-card__grid">
-                    <FormField label="Group label">
+                    <FormField label={t("Group label")}>
                       <TextInput
                         value={group.label}
                         onChange={(value) => updateType((nextType) => {
@@ -3357,7 +3434,7 @@ function InspectorPanelEditor({
                         })}
                       />
                     </FormField>
-                    <FormField label="Icon" optional>
+                    <FormField label={t("Icon")} optional>
                       <IconSelect
                         value={group.icon}
                         includeDefault
@@ -3372,7 +3449,7 @@ function InspectorPanelEditor({
                       />
                     </FormField>
                   </div>
-                  <FormField label="Description" optional>
+                  <FormField label={t("Description")} optional>
                     <TextInput
                       value={group.description}
                       onChange={(value) => updateType((nextType) => {
@@ -3414,26 +3491,26 @@ function InspectorLayoutEditor({
   ]);
   return (
     <AdvancedSection
-      title="Inspector layout"
+      title={t("Inspector layout")}
     >
       <div className="configuration-subheading">
         <div>
-          <strong>Inspector panels</strong>
+          <strong>{t("Inspector panels")}</strong>
         </div>
         <button
           type="button"
           className="configuration-small-button"
           onClick={() => onAdd({ kind: "panel" })}
         >
-          <Plus size={13} /> Add panel
+          <Plus size={13} />{" " + t("Add panel")}
         </button>
       </div>
       <ConfigurationDndList
         className="configuration-panel-list"
-        ariaLabel="Inspector panels"
+        ariaLabel={t("Inspector panels")}
         items={Object.entries(panels).map(([panelKey, panel]) => ({
           id: panelKey,
-          label: panel.label || labelFromKey(panelKey)
+          label: t(panel.label || labelFromKey(panelKey))
         }))}
         onReorder={(sourceIndex, destinationIndex) => updateType((nextType) => {
           const panelKey = Object.keys(panels)[sourceIndex];
@@ -3457,7 +3534,7 @@ function InspectorLayoutEditor({
         )}
       </ConfigurationDndList>
       {!Object.keys(panels).length && (
-        <p className="configuration-muted">No inspector panels configured.</p>
+        <p className="configuration-muted">{t("No inspector panels configured.")}</p>
       )}
     </AdvancedSection>
   );
@@ -3466,6 +3543,7 @@ function InspectorLayoutEditor({
 function TypeEditor({
   typeKey,
   type,
+  heading,
   nodeTypes,
   collections,
   referenceSets,
@@ -3480,7 +3558,7 @@ function TypeEditor({
   const slots = type.slots ?? {};
   const connector = type.connector || "default";
   const connectorLabel = connector === "default"
-    ? "This project"
+    ? t("This project")
     : labelFromKey(connector);
   const ownedNodeTypes = Object.fromEntries(
     Object.entries(nodeTypes).filter(
@@ -3499,38 +3577,38 @@ function TypeEditor({
     <div className="configuration-editor-pane">
       <SectionHeading
         icon={Layers3}
-        title={type.label || labelFromKey(typeKey)}
+        title={heading}
         meta={typeKey}
         action={
           <div className="configuration-heading-actions">
             <button
               type="button"
-              title="Rename content type key"
-              aria-label="Rename content type key"
+              title={t("Rename content type key")}
+              aria-label={t("Rename content type key")}
               onClick={onRenameType}
             >
               <Pencil size={14} />
             </button>
             <button
               type="button"
-              title="Duplicate content type"
-              aria-label="Duplicate content type"
+              title={t("Duplicate content type")}
+              aria-label={t("Duplicate content type")}
               onClick={onDuplicateType}
             >
               <Copy size={14} />
             </button>
             <button
               type="button"
-              title="Move type up"
-              aria-label="Move content type up"
+              title={t("Move type up")}
+              aria-label={t("Move content type up")}
               onClick={() => onMoveType(-1)}
             >
               <ArrowUp size={14} />
             </button>
             <button
               type="button"
-              title="Move type down"
-              aria-label="Move content type down"
+              title={t("Move type down")}
+              aria-label={t("Move content type down")}
               onClick={() => onMoveType(1)}
             >
               <ArrowDown size={14} />
@@ -3538,8 +3616,8 @@ function TypeEditor({
             <button
               type="button"
               className="danger"
-              title="Delete type"
-              aria-label="Delete content type"
+              title={t("Delete type")}
+              aria-label={t("Delete content type")}
               onClick={onDeleteType}
             >
               <Trash2 size={14} />
@@ -3550,13 +3628,13 @@ function TypeEditor({
       <section className="configuration-card configuration-card--form">
         <div className="configuration-inline-setting">
           <span>
-            <strong>Connector</strong>
+            <strong>{t("Connector")}</strong>
             <small>{connectorLabel}</small>
           </span>
           <code>{type.remote_type || typeKey}</code>
         </div>
         <div className="configuration-entry-card__grid">
-          <FormField label="Type label">
+          <FormField label={t("Type label")}>
             <TextInput
               value={type.label}
               onChange={(value) => updateType((nextType) => {
@@ -3564,19 +3642,19 @@ function TypeEditor({
               })}
             />
           </FormField>
-          <FormField label="Purpose">
+          <FormField label={t("Purpose")}>
             <SelectInput
               value={type.kind || "content"}
               onChange={(value) => updateType((nextType) => {
                 nextType.kind = value;
               })}
             >
-              <option value="document">Collection document</option>
-              <option value="content">Content element</option>
-              <option value="structure">Layout / structure</option>
+              <option value="document">{t("Collection document")}</option>
+              <option value="content">{t("Content element")}</option>
+              <option value="structure">{t("Layout / structure")}</option>
             </SelectInput>
           </FormField>
-          <FormField label="Icon">
+          <FormField label={t("Icon")}>
             <IconSelect
               value={type.icon || "file-text"}
               onChange={(value) => updateType((nextType) => {
@@ -3584,9 +3662,9 @@ function TypeEditor({
               })}
             />
           </FormField>
-          <FormField label="Allow new">
+          <FormField label={t("Allow new")}>
             <Switch
-              label="Allow new"
+              label={t("Allow new")}
               checked={type.disabled !== true}
               onChange={(value) => updateType((nextType) => {
                 if (value) delete nextType.disabled;
@@ -3599,22 +3677,22 @@ function TypeEditor({
 
       <div className="configuration-subheading configuration-subheading--major">
         <div>
-          <strong>Fields</strong>
+          <strong>{t("Fields")}</strong>
         </div>
         <button
           type="button"
           className="configuration-small-button"
           onClick={() => onAdd({ kind: "field" })}
         >
-          <Plus size={13} /> Add field
+          <Plus size={13} />{" " + t("Add field")}
         </button>
       </div>
       <ConfigurationDndList
         className="configuration-entry-list"
-        ariaLabel="Content type fields"
+        ariaLabel={t("Content type fields")}
         items={Object.entries(fields).map(([fieldKey, field]) => ({
           id: fieldKey,
-          label: field.label || labelFromKey(fieldKey)
+          label: t(field.label || labelFromKey(fieldKey))
         }))}
         onReorder={(sourceIndex, destinationIndex) => updateType((nextType) => {
           const fieldKey = Object.keys(fields)[sourceIndex];
@@ -3679,31 +3757,31 @@ function TypeEditor({
       {!Object.keys(fields).length && (
         <div className="configuration-empty-list">
           <FileCog size={20} aria-hidden="true" />
-          <strong>No fields yet</strong>
+          <strong>{t("No fields yet")}</strong>
         </div>
       )}
 
       <AdvancedSection
-        title="Content areas"
+        title={t("Content areas")}
       >
         <div className="configuration-subheading">
           <div>
-            <strong>Slots</strong>
+            <strong>{t("Slots")}</strong>
           </div>
           <button
             type="button"
             className="configuration-small-button"
             onClick={() => onAdd({ kind: "slot" })}
           >
-            <Plus size={13} /> Add content area
+            <Plus size={13} />{" " + t("Add content area")}
           </button>
         </div>
         <ConfigurationDndList
           className="configuration-entry-list"
-          ariaLabel="Content areas"
+          ariaLabel={t("Content areas")}
           items={Object.entries(slots).map(([slotKey, slot]) => ({
             id: slotKey,
-            label: slot.label || labelFromKey(slotKey)
+            label: t(slot.label || labelFromKey(slotKey))
           }))}
           onReorder={(sourceIndex, destinationIndex) => updateType((nextType) => {
             const slotKey = Object.keys(slots)[sourceIndex];
@@ -3770,29 +3848,29 @@ function TableColumnEditor({
           className="configuration-table-column__toggle"
           aria-expanded={open}
           aria-controls={bodyId}
-          aria-label={`${configured.label || fieldLabel}, table column`}
+          aria-label={t("{0}, table column", [t(configured.label || fieldLabel)])}
           onClick={() => setOpen((value) => !value)}
         >
           <span>
-            <strong>{configured.label || fieldLabel}</strong>
+            <strong>{t(configured.label || fieldLabel)}</strong>
             <code>{configured.field}</code>
           </span>
           <span className="configuration-entry-card__badges" aria-hidden="true">
-            <i>{configured.mode === "edit" && !system ? "Editable" : "Read only"}</i>
+            <i>{configured.mode === "edit" && !system ? t("Editable") : t("Read only")}</i>
           </span>
           <ChevronDown size={15} aria-hidden="true" />
         </button>
         <EntryActions
           count={count}
           dragHandleProps={dragHandleProps}
-          dragLabel={configured.label || fieldLabel}
+          dragLabel={t(configured.label || fieldLabel)}
           onDelete={onDelete}
         />
       </div>
       {open && (
         <div id={bodyId} className="configuration-table-column__body">
           <div className="configuration-entry-card__grid">
-            <FormField label="Field">
+            <FormField label={t("Field")}>
               <SelectInput
                 value={configured.field}
                 onChange={(value) => onChange({
@@ -3802,11 +3880,11 @@ function TableColumnEditor({
                 })}
               >
                 {fields.map(([key, label]) => (
-                  <option key={key} value={key}>{label}</option>
+                  <option key={key} value={key}>{t(label)}</option>
                 ))}
               </SelectInput>
             </FormField>
-            <FormField label="Column label">
+            <FormField label={t("Column label")}>
               <TextInput
                 value={configured.label}
                 onChange={(value) => onChange({
@@ -3816,9 +3894,9 @@ function TableColumnEditor({
               />
             </FormField>
           </div>
-          <AdvancedSection title="Column behavior">
+          <AdvancedSection title={t("Column behavior")}>
             <div className="configuration-entry-card__grid">
-              <FormField label="Width">
+              <FormField label={t("Width")}>
                 <TextInput
                   value={configured.width}
                   placeholder="minmax(10rem, 1fr)"
@@ -3828,7 +3906,7 @@ function TableColumnEditor({
                   })}
                 />
               </FormField>
-              <FormField label="Mode">
+              <FormField label={t("Mode")}>
                 <SelectInput
                   value={system ? "read" : configured.mode || "read"}
                   disabled={system}
@@ -3837,11 +3915,11 @@ function TableColumnEditor({
                     mode: value
                   })}
                 >
-                  <option value="read">Read only</option>
-                  <option value="edit">Editable</option>
+                  <option value="read">{t("Read only")}</option>
+                  <option value="edit">{t("Editable")}</option>
                 </SelectInput>
               </FormField>
-              <FormField label="Display">
+              <FormField label={t("Display")}>
                 <SelectInput
                   value={configured.display || "text"}
                   onChange={(value) => onChange({
@@ -3851,12 +3929,12 @@ function TableColumnEditor({
                 >
                   {FIELD_DISPLAY_OPTIONS.filter(([value]) => value).map(
                     ([value, label]) => (
-                      <option key={value} value={value}>{label}</option>
+                      <option key={value} value={value}>{t(label)}</option>
                     )
                   )}
                 </SelectInput>
               </FormField>
-              <FormField label="Alignment">
+              <FormField label={t("Alignment")}>
                 <SelectInput
                   value={configured.align || "left"}
                   onChange={(value) => onChange({
@@ -3864,12 +3942,12 @@ function TableColumnEditor({
                     align: value
                   })}
                 >
-                  <option value="left">Left</option>
-                  <option value="center">Center</option>
-                  <option value="right">Right</option>
+                  <option value="left">{t("Left")}</option>
+                  <option value="center">{t("Center")}</option>
+                  <option value="right">{t("Right")}</option>
                 </SelectInput>
               </FormField>
-              <FormField label="Appearance">
+              <FormField label={t("Appearance")}>
                 <SelectInput
                   value={configured.appearance || ""}
                   onChange={(value) => {
@@ -3879,7 +3957,7 @@ function TableColumnEditor({
                   }}
                 >
                   {FIELD_APPEARANCE_OPTIONS.map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
+                    <option key={value} value={value}>{t(label)}</option>
                   ))}
                 </SelectInput>
               </FormField>
@@ -3897,10 +3975,10 @@ function TableColumnEditor({
               />
             )}
             <div className="configuration-inline-setting">
-              <span><strong>Sortable</strong></span>
+              <span><strong>{t("Sortable")}</strong></span>
               <Switch
                 checked={configured.sortable !== false}
-                label={`${configured.label || configured.field} sortable`}
+                label={t("{0} sortable", [configured.label || configured.field])}
                 onChange={(checked) => onChange({
                   ...configured,
                   sortable: checked
@@ -3928,7 +4006,7 @@ function TableColumnsEditor({ collection, type, updateCollection }) {
     <section className="configuration-card">
       <div className="configuration-subheading">
         <div>
-          <strong>Table columns</strong>
+          <strong>{t("Table columns")}</strong>
         </div>
         <button
           type="button"
@@ -3947,12 +4025,12 @@ function TableColumnsEditor({ collection, type, updateCollection }) {
             ];
           })}
         >
-          <Plus size={13} /> Add column
+          <Plus size={13} />{" " + t("Add column")}
         </button>
       </div>
       <ConfigurationDndList
         className="configuration-table-columns"
-        ariaLabel="Table columns"
+        ariaLabel={t("Table columns")}
         items={columns.map((column, index) => {
           const configured =
             typeof column === "string" ? { field: column } : column;
@@ -4001,7 +4079,7 @@ function quickFilterFields(type) {
     ...Object.entries(type?.fields ?? {}).map(([name, field]) => ({
       ...field,
       name,
-      label: field.label || labelFromKey(name)
+      label: t(field.label || labelFromKey(name))
     })),
     ...Object.entries(SYSTEM_FIELD_DEFINITIONS).map(([name, field]) => ({
       ...field,
@@ -4124,8 +4202,8 @@ function BuiltInQuickFilterEditor({
         <button
           type="button"
           className="configuration-drag-handle"
-          title={`Reorder ${label}`}
-          aria-label={`Reorder ${label}`}
+          title={t("Reorder {0}", [label])}
+          aria-label={t("Reorder {0}", [label])}
           {...dragHandleProps}
         >
           <GripVertical size={15} />
@@ -4146,8 +4224,8 @@ function BuiltInQuickFilterEditor({
         <button
           type="button"
           className="configuration-icon-button danger"
-          title={`Delete ${label}`}
-          aria-label={`Delete ${label}`}
+          title={t("Delete {0}", [label])}
+          aria-label={t("Delete {0}", [label])}
           onClick={onDelete}
         >
           <Trash2 size={14} />
@@ -4155,7 +4233,7 @@ function BuiltInQuickFilterEditor({
       </div>
       {expanded && (
         <div id={bodyId} className="configuration-quick-filter__body">
-          <FormField label="Quick filter name">
+          <FormField label={t("Quick filter name")}>
             <TextInput
               value={filter.label}
               onChange={(value) => onChange({ ...filter, label: value })}
@@ -4172,7 +4250,7 @@ function BuiltInQuickFilterEditor({
           {isFilterExpressionEmpty(filter.expression) && (
             <p className="configuration-inline-error" role="alert">
               <CircleAlert size={14} aria-hidden="true" />
-              Built-in quick filters must contain at least one rule.
+              {t("Built-in quick filters must contain at least one rule.")}
             </p>
           )}
         </div>
@@ -4232,7 +4310,7 @@ function BuiltInQuickFiltersEditor({
     <section className="configuration-card">
       <div className="configuration-subheading">
         <div>
-          <strong>Built-in quick filters</strong>
+          <strong>{t("Built-in quick filters")}</strong>
         </div>
         <button
           type="button"
@@ -4240,12 +4318,12 @@ function BuiltInQuickFiltersEditor({
           disabled={!fields.length}
           onClick={addFilter}
         >
-          <Plus size={13} /> Add quick filter
+          <Plus size={13} />{" " + t("Add quick filter")}
         </button>
       </div>
       <ConfigurationDndList
         className="configuration-quick-filters"
-        ariaLabel="Built-in quick filters"
+        ariaLabel={t("Built-in quick filters")}
         items={entries.map(([key, filter]) => ({
           id: key,
           label: filter.label || labelFromKey(key)
@@ -4284,7 +4362,7 @@ function BuiltInQuickFiltersEditor({
         }}
       </ConfigurationDndList>
       {!entries.length && (
-        <p className="configuration-muted">No built-in quick filters.</p>
+        <p className="configuration-muted">{t("No built-in quick filters.")}</p>
       )}
     </section>
   );
@@ -4330,8 +4408,8 @@ function ReferenceSelectionsEditor({
     <div className="configuration-options configuration-reference-selections">
       <div className="configuration-subheading">
         <div>
-          <strong>Reference selections</strong>
-          <small>Optional target-owned values exposed to reference fields.</small>
+          <strong>{t("Reference selections")}</strong>
+          <small>{t("Optional target-owned values exposed to reference fields.")}</small>
         </div>
         <span className="configuration-reference-selections__actions">
           <button
@@ -4340,7 +4418,7 @@ function ReferenceSelectionsEditor({
             disabled={!imageFields.length}
             onClick={() => addSelection("image_region")}
           >
-            <Plus size={13} /> Region
+            <Plus size={13} />{" " + t("Region")}
           </button>
           <button
             type="button"
@@ -4348,16 +4426,16 @@ function ReferenceSelectionsEditor({
             disabled={!imageFields.length}
             onClick={() => addSelection("image_point")}
           >
-            <Plus size={13} /> Point
+            <Plus size={13} />{" " + t("Point")}
           </button>
         </span>
       </div>
       <ConfigurationDndList
         className="configuration-reference-selection-list"
-        ariaLabel="Reference selections"
+        ariaLabel={t("Reference selections")}
         items={entries.map(([key, selection]) => ({
           id: key,
-          label: selection.label || labelFromKey(key)
+          label: t(selection.label || labelFromKey(key))
         }))}
         onReorder={(sourceIndex, destinationIndex) =>
           updateCollection((nextCollection) => {
@@ -4377,18 +4455,18 @@ function ReferenceSelectionsEditor({
             <article className="configuration-reference-selection">
               <div className="configuration-reference-selection__top">
                 <span>
-                  <strong>{selection.label || labelFromKey(key)}</strong>
+                  <strong>{t(selection.label || labelFromKey(key))}</strong>
                   <code>{key}</code>
                 </span>
                 <EntryActions
                   count={entries.length}
                   dragHandleProps={dragHandleProps}
-                  dragLabel={selection.label || labelFromKey(key)}
+                  dragLabel={t(selection.label || labelFromKey(key))}
                   onDelete={() => onDeleteSelection(key)}
                 />
               </div>
               <div className="configuration-entry-card__grid">
-                <FormField label="Label">
+                <FormField label={t("Label")}>
                   <TextInput
                     value={selection.label}
                     onChange={(value) => updateCollection((nextCollection) => {
@@ -4400,7 +4478,7 @@ function ReferenceSelectionsEditor({
                     })}
                   />
                 </FormField>
-                <FormField label="Selection type">
+                <FormField label={t("Selection type")}>
                   <SelectInput
                     value={selection.kind}
                     onChange={(value) => updateCollection((nextCollection) => {
@@ -4412,11 +4490,11 @@ function ReferenceSelectionsEditor({
                     })}
                   >
                     {REFERENCE_SELECTION_KIND_OPTIONS.map(([value, label]) => (
-                      <option key={value} value={value}>{label}</option>
+                      <option key={value} value={value}>{t(label)}</option>
                     ))}
                   </SelectInput>
                 </FormField>
-                <FormField label="Source image field">
+                <FormField label={t("Source image field")}>
                   <SelectInput
                     value={selection.options?.field}
                     onChange={(value) => updateConfig((next) => {
@@ -4455,7 +4533,7 @@ function ReferenceSelectionsEditor({
                     })}
                   >
                     {imageFields.map(([value, label]) => (
-                      <option key={value} value={value}>{label}</option>
+                      <option key={value} value={value}>{t(label)}</option>
                     ))}
                   </SelectInput>
                 </FormField>
@@ -4467,8 +4545,8 @@ function ReferenceSelectionsEditor({
       {!entries.length && (
         <p className="configuration-muted">
           {imageFields.length
-            ? "No reference selections published."
-            : "This content type has no image field."}
+            ? t("No reference selections published.")
+            : t("This content type has no image field.")}
         </p>
       )}
     </div>
@@ -4478,6 +4556,7 @@ function ReferenceSelectionsEditor({
 function CollectionEditor({
   collectionKey,
   collection,
+  heading,
   collections,
   nodeTypes,
   updateConfig,
@@ -4498,7 +4577,7 @@ function CollectionEditor({
   const hierarchyEnabled = Boolean(collection.hierarchy?.enabled);
   const connector = collection.connector || "default";
   const connectorLabel = connector === "default"
-    ? "This project"
+    ? t("This project")
     : labelFromKey(connector);
   const ownedNodeTypes = Object.fromEntries(
     Object.entries(nodeTypes).filter(
@@ -4510,38 +4589,38 @@ function CollectionEditor({
     <div className="configuration-editor-pane">
       <SectionHeading
         icon={Database}
-        title={collection.label || labelFromKey(collectionKey)}
+        title={heading}
         meta={collectionKey}
         action={
           <div className="configuration-heading-actions">
             <button
               type="button"
-              title="Rename collection key"
-              aria-label="Rename collection key"
+              title={t("Rename collection key")}
+              aria-label={t("Rename collection key")}
               onClick={onRename}
             >
               <Pencil size={14} />
             </button>
             <button
               type="button"
-              title="Duplicate collection"
-              aria-label="Duplicate collection"
+              title={t("Duplicate collection")}
+              aria-label={t("Duplicate collection")}
               onClick={onDuplicate}
             >
               <Copy size={14} />
             </button>
             <button
               type="button"
-              title="Move collection up"
-              aria-label="Move collection up"
+              title={t("Move collection up")}
+              aria-label={t("Move collection up")}
               onClick={() => onMove(-1)}
             >
               <ArrowUp size={14} />
             </button>
             <button
               type="button"
-              title="Move collection down"
-              aria-label="Move collection down"
+              title={t("Move collection down")}
+              aria-label={t("Move collection down")}
               onClick={() => onMove(1)}
             >
               <ArrowDown size={14} />
@@ -4549,8 +4628,8 @@ function CollectionEditor({
             <button
               type="button"
               className="danger"
-              title="Delete collection"
-              aria-label="Delete collection"
+              title={t("Delete collection")}
+              aria-label={t("Delete collection")}
               onClick={onDelete}
             >
               <Trash2 size={14} />
@@ -4561,13 +4640,13 @@ function CollectionEditor({
       <section className="configuration-card configuration-card--form">
         <div className="configuration-inline-setting">
           <span>
-            <strong>Connector</strong>
+            <strong>{t("Connector")}</strong>
             <small>{connectorLabel}</small>
           </span>
           <code>{collection.remote_collection || collectionKey}</code>
         </div>
         <div className="configuration-entry-card__grid">
-          <FormField label="Collection name">
+          <FormField label={t("Collection name")}>
             <TextInput
               value={collection.label}
               onChange={(value) => updateCollection((nextCollection) => {
@@ -4575,7 +4654,7 @@ function CollectionEditor({
               })}
             />
           </FormField>
-          <FormField label="Singular name">
+          <FormField label={t("Singular name")}>
             <TextInput
               value={collection.label_singular}
               onChange={(value) => updateCollection((nextCollection) => {
@@ -4583,7 +4662,7 @@ function CollectionEditor({
               })}
             />
           </FormField>
-          <FormField label="Content type">
+          <FormField label={t("Content type")}>
             <SelectInput
               value={collection.node_type}
               onChange={(value) => updateConfig((next) => {
@@ -4616,13 +4695,13 @@ function CollectionEditor({
               })}
             >
               {Object.entries(ownedNodeTypes).map(([key, nodeType]) => (
-                <option key={key} value={key}>{nodeType.label || key}</option>
+                <option key={key} value={key}>{t(nodeType.label || key)}</option>
               ))}
             </SelectInput>
           </FormField>
-          <FormField label="Single document">
+          <FormField label={t("Single document")}>
             <Switch
-              label="Single document"
+              label={t("Single document")}
               checked={collection.singleton === true}
               onChange={(value) => updateCollection((nextCollection) => {
                 if (value) {
@@ -4637,9 +4716,9 @@ function CollectionEditor({
             />
           </FormField>
           {collection.singleton !== true && (
-            <FormField label="Allow new">
+            <FormField label={t("Allow new")}>
               <Switch
-                label="Allow new"
+                label={t("Allow new")}
                 checked={collection.disabled !== true}
                 onChange={(value) => updateCollection((nextCollection) => {
                   if (value) delete nextCollection.disabled;
@@ -4648,7 +4727,7 @@ function CollectionEditor({
               />
             </FormField>
           )}
-          <FormField label="Editor view">
+          <FormField label={t("Editor view")}>
             <SelectInput
               value={listType}
               disabled={collection.singleton === true}
@@ -4662,8 +4741,8 @@ function CollectionEditor({
                 }
               })}
             >
-              <option value="tree">Hierarchy and preview</option>
-              <option value="table">Sortable table</option>
+              <option value="tree">{t("Hierarchy and preview")}</option>
+              <option value="table">{t("Sortable table")}</option>
             </SelectInput>
           </FormField>
         </div>
@@ -4672,11 +4751,11 @@ function CollectionEditor({
       <section className="configuration-card configuration-card--form">
         <div className="configuration-subheading">
           <div>
-            <strong>Storage</strong>
+            <strong>{t("Storage")}</strong>
           </div>
         </div>
         <div className="configuration-entry-card__grid">
-          <FormField label="Content folder">
+          <FormField label={t("Content folder")}>
             <TextInput
               value={collection.folder}
               onChange={(value) => updateCollection((nextCollection) => {
@@ -4684,7 +4763,7 @@ function CollectionEditor({
               })}
             />
           </FormField>
-          <FormField label="Filename pattern">
+          <FormField label={t("Filename pattern")}>
             <TextInput
               value={collection.slug}
               disabled={collection.singleton === true}
@@ -4697,11 +4776,11 @@ function CollectionEditor({
         </div>
         <div className="configuration-inline-setting">
           <span>
-            <strong>Delete uploaded files with record</strong>
+            <strong>{t("Delete uploaded files with record")}</strong>
           </span>
           <Switch
             checked={collection.delete_files_with_record === true}
-            label="Delete uploaded files with record"
+            label={t("Delete uploaded files with record")}
             onChange={(checked) => updateCollection((nextCollection) => {
               if (checked) nextCollection.delete_files_with_record = true;
               else delete nextCollection.delete_files_with_record;
@@ -4731,12 +4810,12 @@ function CollectionEditor({
         <section className="configuration-card">
           <div className="configuration-inline-setting">
             <span>
-              <strong>Nested collection items</strong>
+              <strong>{t("Nested collection items")}</strong>
             </span>
             <Switch
               checked={hierarchyEnabled}
               disabled={collection.singleton === true}
-              label="Nested collection items"
+              label={t("Nested collection items")}
               onChange={(checked) => updateCollection((nextCollection) => {
                 if (checked) {
                   const fieldKeys = Object.keys(
@@ -4763,11 +4842,11 @@ function CollectionEditor({
           </div>
           {hierarchyEnabled && (
             <div className="configuration-card__nested">
-              <FormField label="Allowed child types">
+              <FormField label={t("Allowed child types")}>
                 <MultiChoice
                   options={Object.entries(ownedNodeTypes).map(([key, nodeType]) => [
                     key,
-                    nodeType.label || key
+                    t(nodeType.label || key)
                   ])}
                   value={collection.hierarchy?.allowed_child_types ?? []}
                   onChange={(value) => updateCollection((nextCollection) => {
@@ -4781,10 +4860,10 @@ function CollectionEditor({
       )}
 
       <AdvancedSection
-        title="Advanced collection settings"
+        title={t("Advanced collection settings")}
       >
         <div className="configuration-entry-card__grid">
-          <FormField label="Icon" optional>
+          <FormField label={t("Icon")} optional>
             <IconSelect
               value={collection.icon}
               includeDefault
@@ -4794,7 +4873,7 @@ function CollectionEditor({
               })}
             />
           </FormField>
-          <FormField label="File extension">
+          <FormField label={t("File extension")}>
             <SelectInput
               value={collection.extension || "yml"}
               onChange={(value) => updateCollection((nextCollection) => {
@@ -4805,18 +4884,18 @@ function CollectionEditor({
               <option value="yaml">.yaml</option>
             </SelectInput>
           </FormField>
-          <FormField label="Title field">
+          <FormField label={t("Title field")}>
             <SelectInput
               value={collection.identifier_field || ""}
               onChange={(value) => updateCollection((nextCollection) => {
                 setOptional(nextCollection, "identifier_field", value);
               })}
             >
-              <option value="">Use title when available</option>
-              {fields.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              <option value="">{t("Use title when available")}</option>
+              {fields.map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
             </SelectInput>
           </FormField>
-          <FormField label="Record summary template" optional>
+          <FormField label={t("Record summary template")} optional>
             <TextInput
               value={collection.summary}
               placeholder="{{properties.title}}"
@@ -4826,11 +4905,11 @@ function CollectionEditor({
             />
           </FormField>
         </div>
-        {!collection.singleton && <FormField label="Allowed root types">
+        {!collection.singleton && <FormField label={t("Allowed root types")}>
           <MultiChoice
             options={Object.entries(ownedNodeTypes).map(([key, nodeType]) => [
               key,
-              nodeType.label || key
+              t(nodeType.label || key)
             ])}
             value={collection.allowed_types ?? [collection.node_type]}
             onChange={(value) => updateConfig((next) => {
@@ -4845,18 +4924,18 @@ function CollectionEditor({
         </FormField>}
         {hierarchyEnabled && (
           <div className="configuration-entry-card__grid">
-            <FormField label="Hierarchy ID field">
+            <FormField label={t("Hierarchy ID field")}>
               <SelectInput
                 value={collection.hierarchy?.id_field || ""}
                 onChange={(value) => updateCollection((nextCollection) => {
                   setOptional(nextCollection.hierarchy, "id_field", value);
                 })}
               >
-                <option value="">Use record ID</option>
-                {fields.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                <option value="">{t("Use record ID")}</option>
+                {fields.map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
               </SelectInput>
             </FormField>
-            <FormField label="Parent field">
+            <FormField label={t("Parent field")}>
               <TextInput
                 value={collection.hierarchy?.parent_field}
                 onChange={(value) => updateCollection((nextCollection) => {
@@ -4866,7 +4945,7 @@ function CollectionEditor({
             </FormField>
           </div>
         )}
-        <FormField label="Search fields">
+        <FormField label={t("Search fields")}>
           <MultiChoice
             options={viewFields}
             value={collection.views?.list?.search?.fields ?? []}
@@ -4877,7 +4956,7 @@ function CollectionEditor({
           />
         </FormField>
         <div className="configuration-entry-card__grid">
-          <FormField label="Default sort field" optional>
+          <FormField label={t("Default sort field")} optional>
             <SelectInput
               value={collection.views?.list?.sort?.field}
               onChange={(value) => updateCollection((nextCollection) => {
@@ -4885,13 +4964,13 @@ function CollectionEditor({
                 setOptional(nextCollection.views.list.sort, "field", value);
               })}
             >
-              <option value="">No default sort</option>
+              <option value="">{t("No default sort")}</option>
               {viewFields.map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
+                <option key={key} value={key}>{t(label)}</option>
               ))}
             </SelectInput>
           </FormField>
-          <FormField label="Sort direction">
+          <FormField label={t("Sort direction")}>
             <SelectInput
               value={collection.views?.list?.sort?.direction || "asc"}
               onChange={(value) => updateCollection((nextCollection) => {
@@ -4899,19 +4978,19 @@ function CollectionEditor({
                 nextCollection.views.list.sort.direction = value;
               })}
             >
-              <option value="asc">Ascending</option>
-              <option value="desc">Descending</option>
+              <option value="asc">{t("Ascending")}</option>
+              <option value="desc">{t("Descending")}</option>
             </SelectInput>
           </FormField>
         </div>
         <div className="configuration-subheading">
           <div>
-            <strong>Reference card</strong>
+            <strong>{t("Reference card")}</strong>
           </div>
         </div>
         <div className="configuration-entry-card__grid">
           {["value", "image", "title"].map((name) => (
-            <FormField key={name} label={`${labelFromKey(name)} field`} optional>
+            <FormField key={name} label={t("{0} field", [labelFromKey(name)])} optional>
               <SelectInput
                 value={collection.views?.reference?.[name]}
                 onChange={(value) => updateCollection((nextCollection) => {
@@ -4919,15 +4998,15 @@ function CollectionEditor({
                   setOptional(nextCollection.views.reference, name, value);
                 })}
               >
-                <option value="">Not configured</option>
+                <option value="">{t("Not configured")}</option>
                 {viewFields.map(([key, label]) => (
-                  <option key={key} value={key}>{label}</option>
+                  <option key={key} value={key}>{t(label)}</option>
                 ))}
               </SelectInput>
             </FormField>
           ))}
         </div>
-        <FormField label="Reference description fields" optional>
+        <FormField label={t("Reference description fields")} optional>
           <MultiChoice
             options={viewFields}
             value={
@@ -4969,6 +5048,7 @@ export default function ConfigurationEditor({
   onSave,
   deploymentControl = null
 }) {
+  const interfaceLanguage = useInterfaceLanguage();
   const [draft, setDraft] = useState(() => structuredClone(config));
   const [savedDraft, setSavedDraft] = useState(() => structuredClone(config));
   const [selection, setSelection] = useState({ section: "site", key: null });
@@ -4991,16 +5071,22 @@ export default function ConfigurationEditor({
   );
   const collectionEntries = Object.entries(draft.collections ?? {});
   const typeEntries = Object.entries(draft.node_types ?? {});
+  const display = (label) => editorLabel(draft.site, interfaceLanguage, label);
+  const viewLabel = (collection) => collection.singleton
+    ? t("Singleton")
+    : collection.views?.list?.type === "table"
+      ? t("Table view")
+      : t("Tree view");
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const visibleCollections = collectionEntries.filter(([key, collection]) =>
     !normalizedSearch ||
-    [key, collection.label, collection.label_singular].some((value) =>
+    [key, collection.label, collection.label_singular, display(collection.label), viewLabel(collection)].some((value) =>
       String(value || "").toLocaleLowerCase().includes(normalizedSearch)
     )
   );
   const visibleTypes = typeEntries.filter(([key, type]) =>
     !normalizedSearch ||
-    [key, type.label, type.kind].some((value) =>
+    [key, type.label, display(type.label), type.kind, t(type.kind)].some((value) =>
       String(value || "").toLocaleLowerCase().includes(normalizedSearch)
     )
   );
@@ -5056,8 +5142,8 @@ export default function ConfigurationEditor({
       return;
     }
     setConfirmation({
-      title: "Discard configuration changes?",
-      description: "The Settings draft contains changes that have not been saved.",
+      title: t("Discard configuration changes?"),
+      description: t("The Settings draft contains changes that have not been saved."),
       confirmLabel: "Discard changes",
       discard: true,
       danger: true,
@@ -5295,7 +5381,7 @@ export default function ConfigurationEditor({
 
   function requestDeleteType(typeKey) {
     if (typeEntries.length === 1) {
-      setError("A project must keep at least one content type.");
+      setError(t("A project must keep at least one content type."));
       return;
     }
     const collectionUse = collectionEntries.find(
@@ -5311,17 +5397,15 @@ export default function ConfigurationEditor({
     );
     if (collectionUse || slotUse) {
       setError(
-        `“${draft.node_types[typeKey].label || typeKey}” is still used by ${
-          collectionUse
+        t("“{0}” is still used by {1}. Remove that connection first.", [draft.node_types[typeKey].label || typeKey, collectionUse
             ? `the ${collectionUse[1].label || collectionUse[0]} collection`
-            : `the ${slotUse[1].label || slotUse[0]} content type`
-        }. Remove that connection first.`
+            : `the ${slotUse[1].label || slotUse[0]} content type`])
       );
       return;
     }
     setConfirmation({
-      title: `Delete ${draft.node_types[typeKey].label || typeKey}?`,
-      description: "This removes the type definition. Existing content records are not changed.",
+      title: t("Delete {0}?", [draft.node_types[typeKey].label || typeKey]),
+      description: t("This removes the type definition. Existing content records are not changed."),
       confirmLabel: "Delete content type",
       danger: true,
       onConfirm: () => {
@@ -5338,7 +5422,7 @@ export default function ConfigurationEditor({
 
   function requestDeleteCollection(collectionKey) {
     if (collectionEntries.length === 1) {
-      setError("A project must keep at least one collection.");
+      setError(t("A project must keep at least one collection."));
       return;
     }
     const referenceUse = typeEntries.find(([, type]) =>
@@ -5367,16 +5451,16 @@ export default function ConfigurationEditor({
     if (referenceUse || internalLinkUse || referenceSetUse) {
       setError(
         referenceUse
-          ? `This collection is used by ${referenceUse[1].label || referenceUse[0]}. Remove that relation field first.`
+          ? t("This collection is used by {0}. Remove that relation field first.", [referenceUse[1].label || referenceUse[0]])
           : internalLinkUse
-            ? `This collection is available for internal links in ${internalLinkUse[1].label || internalLinkUse[0]}. Remove that connection first.`
-          : `This collection is used by the ${referenceSetUse[1].label || referenceSetUse[0]} reference set. Remove that connection first.`
+            ? t("This collection is available for internal links in {0}. Remove that connection first.", [internalLinkUse[1].label || internalLinkUse[0]])
+          : t("This collection is used by the {0} reference set. Remove that connection first.", [referenceSetUse[1].label || referenceSetUse[0]])
       );
       return;
     }
     setConfirmation({
-      title: `Delete ${draft.collections[collectionKey].label || collectionKey}?`,
-      description: "This removes only the collection configuration. Content files are not deleted.",
+      title: t("Delete {0}?", [draft.collections[collectionKey].label || collectionKey]),
+      description: t("This removes only the collection configuration. Content files are not deleted."),
       confirmLabel: "Delete collection",
       danger: true,
       onConfirm: () => {
@@ -5398,9 +5482,9 @@ export default function ConfigurationEditor({
     const typeKey = selection.key;
     const field = draft.node_types[typeKey].fields[fieldKey];
     setConfirmation({
-      title: `Delete ${field.label || fieldKey}?`,
+      title: t("Delete {0}?", [field.label || fieldKey]),
       description:
-        "The field is also removed from inspector groups and collection lists. Saved quick filters that use it are retained and disabled until repaired.",
+        t("The field is also removed from inspector groups and collection lists. Saved quick filters that use it are retained and disabled until repaired."),
       confirmLabel: "Delete field",
       danger: true,
       onConfirm: () => update((next) => {
@@ -5525,7 +5609,7 @@ export default function ConfigurationEditor({
   const creationContentTypes = Object.entries(draft.node_types ?? {}).map(
     ([value, type]) => ({
       value,
-      label: type.label || labelFromKey(value),
+      label: display(type.label || labelFromKey(value)),
       connector: type.connector || "default"
     })
   );
@@ -5543,7 +5627,7 @@ export default function ConfigurationEditor({
         <span className="configuration-overlay__title">
           <span aria-hidden="true"><Settings2 size={17} /></span>
           <span>
-            <strong id="configuration-settings-title">Settings</strong>
+            <strong id="configuration-settings-title">{t("Settings")}</strong>
           </span>
         </span>
         <span
@@ -5552,25 +5636,25 @@ export default function ConfigurationEditor({
           aria-live="polite"
         >
           <i aria-hidden="true" />
-          {dirty ? "Unsaved configuration" : "Configuration saved"}
+          {dirty ? t("Unsaved configuration") : t("Configuration saved")}
         </span>
         <div className="save-actions">
           <button
             type="button"
             className="button button--save"
             aria-keyshortcuts="Control+S Meta+S"
-            title={`${authenticateConnector ? "Sign in and save" : "Save settings"} (Command/Ctrl+S)`}
+            title={t("{0} (Command/Ctrl+S)", [authenticateConnector ? t("Sign in and save") : t("Save settings")])}
             disabled={!dirty || saving}
             onClick={saveDraft}
           >
             {saving ? <Spinner small /> : <Save size={14} />}
             {saving
               ? authenticateConnector
-                ? "Signing in and saving"
-                : "Saving"
+                ? t("Signing in and saving")
+                : t("Saving")
               : authenticateConnector
-                ? "Sign in and save"
-                : "Save settings"}
+                ? t("Sign in and save")
+                : t("Save settings")}
           </button>
           {deploymentControl && (
             <DeploymentControl
@@ -5582,8 +5666,8 @@ export default function ConfigurationEditor({
         <button
           type="button"
           className="configuration-overlay__close"
-          title="Close Settings"
-          aria-label="Close Settings"
+          title={t("Close Settings")}
+          aria-label={t("Close Settings")}
           onClick={requestClose}
           disabled={saving}
         >
@@ -5598,20 +5682,20 @@ export default function ConfigurationEditor({
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              aria-label="Filter settings"
-              placeholder="Filter…"
+              aria-label={t("Filter settings")}
+              placeholder={t("Filter…")}
             />
             {search && (
               <button
                 type="button"
-                aria-label="Clear filter"
+                aria-label={t("Clear filter")}
                 onClick={() => setSearch("")}
               >
                 <X size={12} />
               </button>
             )}
           </div>
-          <nav aria-label="Project settings">
+          <nav aria-label={t("Project settings")}>
             <button
               type="button"
               className={cx(selection.section === "site" && "is-active")}
@@ -5619,22 +5703,22 @@ export default function ConfigurationEditor({
               onClick={() => setSelection({ section: "site", key: null })}
             >
               <Settings2 size={15} aria-hidden="true" />
-              <span><strong>Project</strong></span>
+              <span><strong>{t("Project")}</strong></span>
             </button>
           </nav>
           <div className="configuration-navigation__group">
             <div className="configuration-navigation__heading">
-              <span>Collections <small>{collectionEntries.length}</small></span>
+              <span>{t("Collections") + " "}<small>{collectionEntries.length}</small></span>
               <button
                 type="button"
-                title="Add collection"
-                aria-label="Add collection"
+                title={t("Add collection")}
+                aria-label={t("Add collection")}
                 onClick={() => setEntryDialog({ kind: "collection" })}
               >
                 <Plus size={14} />
               </button>
             </div>
-            <nav aria-label="Collections">
+            <nav aria-label={t("Collections")}>
               {visibleCollections.map(([key, collection]) => (
                 <button
                   type="button"
@@ -5653,8 +5737,8 @@ export default function ConfigurationEditor({
                 >
                   <Database size={15} aria-hidden="true" />
                   <span>
-                    <strong>{collection.label || labelFromKey(key)}</strong>
-                    <small>{collection.views?.list?.type || "tree"} collection</small>
+                    <strong>{display(collection.label || labelFromKey(key))}</strong>
+                    <small>{viewLabel(collection)}</small>
                   </span>
                 </button>
               ))}
@@ -5662,17 +5746,17 @@ export default function ConfigurationEditor({
           </div>
           <div className="configuration-navigation__group">
             <div className="configuration-navigation__heading">
-              <span>Content types <small>{typeEntries.length}</small></span>
+              <span>{t("Content types") + " "}<small>{typeEntries.length}</small></span>
               <button
                 type="button"
-                title="Add content type"
-                aria-label="Add content type"
+                title={t("Add content type")}
+                aria-label={t("Add content type")}
                 onClick={() => setEntryDialog({ kind: "type" })}
               >
                 <Plus size={14} />
               </button>
             </div>
-            <nav aria-label="Content types">
+            <nav aria-label={t("Content types")}>
               {visibleTypes.map(([key, type]) => (
                 <button
                   type="button"
@@ -5691,8 +5775,8 @@ export default function ConfigurationEditor({
                 >
                   <Layers3 size={15} aria-hidden="true" />
                   <span>
-                    <strong>{type.label || labelFromKey(key)}</strong>
-                    <small>{Object.keys(type.fields ?? {}).length} fields</small>
+                    <strong>{display(type.label || labelFromKey(key))}</strong>
+                    <small>{Object.keys(type.fields ?? {}).length}{" " + t("fields")}</small>
                   </span>
                 </button>
               ))}
@@ -5708,9 +5792,9 @@ export default function ConfigurationEditor({
               collections={draft.collections ?? {}}
               onDeleteReferenceSet={(setKey, referenceSet) => {
                 setConfirmation({
-                  title: `Delete ${referenceSet.label || labelFromKey(setKey)}?`,
+                  title: t("Delete {0}?", [referenceSet.label || labelFromKey(setKey)]),
                   description:
-                    "This clears its Markdown field bindings. Existing content values are not rewritten and must be removed or reassigned separately.",
+                    t("This clears its Markdown field bindings. Existing content values are not rewritten and must be removed or reassigned separately."),
                   confirmLabel: "Delete reference set",
                   danger: true,
                   onConfirm: () => update((next) => {
@@ -5733,6 +5817,7 @@ export default function ConfigurationEditor({
             <CollectionEditor
               collectionKey={selection.key}
               collection={selectedCollection}
+              heading={display(selectedCollection.label || labelFromKey(selection.key))}
               collections={draft.collections}
               nodeTypes={draft.node_types}
               updateConfig={update}
@@ -5740,9 +5825,9 @@ export default function ConfigurationEditor({
               onDeleteQuickFilter={(filterKey, filter) => {
                 const label = filter.label || labelFromKey(filterKey);
                 setConfirmation({
-                  title: `Delete “${label}”?`,
+                  title: t("Delete “{0}”?", [label]),
                   description:
-                    "This removes the built-in quick filter from the configuration. User-created quick filters are not changed.",
+                    t("This removes the built-in quick filter from the configuration. User-created quick filters are not changed."),
                   confirmLabel: "Delete quick filter",
                   danger: true,
                   onConfirm: () => updateCollection(selection.key, (nextCollection) => {
@@ -5775,6 +5860,7 @@ export default function ConfigurationEditor({
             <TypeEditor
               typeKey={selection.key}
               type={selectedType}
+              heading={display(selectedType.label || labelFromKey(selection.key))}
               nodeTypes={draft.node_types}
               collections={draft.collections}
               referenceSets={draft.site?.reference_sets ?? {}}
@@ -5805,7 +5891,7 @@ export default function ConfigurationEditor({
           ) && (
             <div className="configuration-empty-selection">
               <FileText size={22} aria-hidden="true" />
-              <strong>Choose an item</strong>
+              <strong>{t("Choose an item")}</strong>
             </div>
           )}
         </main>
@@ -5818,10 +5904,10 @@ export default function ConfigurationEditor({
           aria-live="assertive"
         >
           <CircleAlert size={15} aria-hidden="true" />
-          <span>{error}</span>
+          <span>{t(error)}</span>
           <button
             type="button"
-            aria-label="Dismiss error"
+            aria-label={t("Dismiss error")}
             onClick={() => setError("")}
           >
             <X size={14} />
@@ -5833,16 +5919,16 @@ export default function ConfigurationEditor({
         <AddEntryDialog
           title={
             entryDialog.kind === "collection"
-              ? "Add collection"
+              ? t("Add collection")
               : entryDialog.kind === "type"
-                ? "Add content type"
+                ? t("Add content type")
                 : entryDialog.kind === "field"
-                  ? "Add field"
+                  ? t("Add field")
                   : entryDialog.kind === "slot"
-                    ? "Add content area"
+                    ? t("Add content area")
                     : entryDialog.kind === "panel"
-                      ? "Add inspector panel"
-                      : "Add inspector group"
+                      ? t("Add inspector panel")
+                      : t("Add inspector group")
           }
           existing={entryDialogMapping()}
           reserved={

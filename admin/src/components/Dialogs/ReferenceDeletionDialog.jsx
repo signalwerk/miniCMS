@@ -1,3 +1,6 @@
+import { t } from "../../i18n/messages.js";
+import { useInterfaceLanguage } from "../../i18n/LanguageSelect.jsx";
+import { editorLabel } from "../../i18n/schema.js";
 import { useState } from "react";
 import { ConfirmationDialog } from "./Dialogs.jsx";
 import {
@@ -12,6 +15,7 @@ export function ReferenceDeletionDialog({
   onResolve,
   ...props
 }) {
+  const language = useInterfaceLanguage();
   const [resolutions, setResolutions] = useState({});
   const usedTargets = plan.targets.filter((target) =>
     plan.records.some((entry) =>
@@ -21,13 +25,15 @@ export function ReferenceDeletionDialog({
   return (
     <ConfirmationDialog
       {...props}
-      title="Resolve links before deleting"
-      description={`${plan.records.length} ${plan.records.length === 1 ? "record uses" : "records use"} the selected items. ${description}`}
-      confirmLabel="Update links and delete"
+      title={t("Resolve links before deleting")}
+      description={plan.records.length === 1
+        ? t("1 record uses the selected items. {0}", [description])
+        : t("{0} records use the selected items. {1}", [plan.records.length, description])}
+      confirmLabel={t("Update links and delete")}
       onConfirm={() => {
         if (usedTargets.some((target) => !resolutions[target.id]))
           throw new Error(
-            "Choose a replacement or remove links for every used item.",
+            t("Choose a replacement or remove links for every used item."),
           );
         return onResolve(resolutions);
       }}
@@ -46,11 +52,11 @@ export function ReferenceDeletionDialog({
               }))
             }
           >
-            <option value="">Choose how to resolve links…</option>
-            <option value="remove">Remove links</option>
+            <option value="">{t("Choose how to resolve links…")}</option>
+            <option value="remove">{t("Remove links")}</option>
             {replacementChoices(plan, config, target.id).map((item) => (
               <option key={item.id} value={item.id}>
-                Replace with{" "}
+                {t("Replace with")}{" "}
                 {deletionItemLabel(item, config, plan.targetCollection)}
               </option>
             ))}
@@ -58,7 +64,7 @@ export function ReferenceDeletionDialog({
         </label>
       ))}
       <details className="reference-deletion-usage">
-        <summary>Show linked records ({plan.records.length})</summary>
+        <summary>{t("Show linked records (")}{plan.records.length})</summary>
         <ul>
           {plan.records.map((entry) => (
             <li key={`${entry.collection}/${entry.record.id}`}>
@@ -67,7 +73,7 @@ export function ReferenceDeletionDialog({
               {" — "}
               {[
                 ...new Set(
-                  entry.usages.map((u) => u.field.label || u.fieldName),
+                  entry.usages.map((u) => editorLabel(config.site, language, u.field.label || u.fieldName)),
                 ),
               ].join(", ")}
             </li>

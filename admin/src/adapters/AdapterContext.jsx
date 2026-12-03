@@ -1,3 +1,4 @@
+import { t } from "../i18n/messages.js";
 import {
   createContext,
   useContext,
@@ -36,7 +37,7 @@ function AdapterProvider({ adapter, children }) {
 function useAdapterContext() {
   const context = useContext(AdapterContext);
   if (!context) {
-    throw new Error("miniCMS storage adapter is not available.");
+    throw new Error(t("miniCMS storage adapter is not available."));
   }
   return context;
 }

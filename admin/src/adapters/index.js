@@ -20,11 +20,13 @@ async function createAdapter({
   bootstrapUrl,
   environment = "production",
   connectorOptions = {},
-  connectorFactory
+  connectorFactory,
+  onBootstrapConfig
 } = {}) {
   const config = bootstrapConfig
     ? validateSourceConfig(bootstrapConfig)
     : await loadBootstrapConfig({ fetchImpl, bootstrapUrl });
+  onBootstrapConfig?.(config);
   return createConnectorAdapter({
     sourceConfig: config,
     environment,

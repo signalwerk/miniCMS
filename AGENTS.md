@@ -13,6 +13,12 @@ Preserve useful guidance and remove stale information.
 
 - `admin/src/`: React 19 editor. `App.jsx` is the state/UI orchestrator and
   `model/` contains shared content/layout/view helpers.
+- `admin/src/i18n/` owns interface messages and the per-browser language
+  preference. Wrap built-in editor copy with `t()` and add its German message
+  with matching positional placeholders. `site.admin_locale` sets the default
+  for the editor. Project schema labels use a display-only projection with
+  optional `site.admin_labels` overrides. Keep the source schema, record
+  content, and `site.locale` out of translated writes.
 - `admin/src/adapters/`: browser persistence boundary. `api.js` consumes the
   independent miniCMS API and discovers whether its session needs GitHub
   authentication through the configured central auth worker; `github.js` reads

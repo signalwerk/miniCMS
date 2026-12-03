@@ -1,3 +1,4 @@
+import { t } from "../../i18n/messages.js";
 import { Component, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal, Sparkles } from "lucide-react";
@@ -46,7 +47,7 @@ function PreviewToolbar({ device, onDeviceChange }) {
   const activeDevice = DEVICES.find((entry) => entry.id === device) || DEVICES[0];
   return (
     <div className="preview__toolbar">
-      <div className="device-toggle" aria-label="Preview width">
+      <div className="device-toggle" aria-label={t("Preview width")}>
         {DEVICES.map((entry) => (
           <button
             type="button"
@@ -55,12 +56,12 @@ function PreviewToolbar({ device, onDeviceChange }) {
             aria-pressed={entry.id === device}
             onClick={() => onDeviceChange(entry.id)}
           >
-            {entry.label}
+            {t(entry.label)}
           </button>
         ))}
       </div>
-      <span className="preview__scale">{activeDevice.description}</span>
-      <button type="button" className="icon-button" title="More preview options">
+      <span className="preview__scale">{t(activeDevice.description)}</span>
+      <button type="button" className="icon-button" title={t("More preview options")}>
         <MoreHorizontal size={17} />
       </button>
     </div>
@@ -199,7 +200,7 @@ function ProjectPreviewFrame({
       <iframe
         ref={frameRef}
         className="preview__iframe"
-        title={`${data.item.properties?.title || data.item.id} preview`}
+        title={t("{0} preview", [data.item.properties?.title || data.item.id])}
         srcDoc={FRAME_SOURCE}
       />
       {mount
@@ -234,24 +235,24 @@ function PlaceholderPreview({ record, selectedId, nodeTypes, siteName, device })
           <i />
         </div>
         <div className="preview__paper-body">
-          <span className="preview__eyebrow">Preview surface</span>
+          <span className="preview__eyebrow">{t("Preview surface")}</span>
           <h1>{title}</h1>
-          <p>Register the website preview from this page’s admin HTML.</p>
+          <p>{t("Register the website preview from this page’s admin HTML.")}</p>
           <div className="preview__placeholder">
             <Sparkles size={18} />
             <div>
-              <strong>{selectedLabel || "Select a content node"}</strong>
+              <strong>{selectedLabel || t("Select a content node")}</strong>
               <span>
                 {selected
-                  ? `${type?.label || selected.type} selected in the content tree`
-                  : "Selection details will appear here"}
+                  ? t("{0} selected in the content tree", [type?.label || selected.type])
+                  : t("Selection details will appear here")}
               </span>
             </div>
           </div>
         </div>
         <div className="preview__paper-footer">
           <span>{siteName}</span>
-          <span>Content preview reserved</span>
+          <span>{t("Content preview reserved")}</span>
         </div>
       </div>
     </div>
@@ -292,7 +293,7 @@ function Preview({
       .then((data) => {
         if (!data) {
           throw new Error(
-            `The content adapter could not resolve ${collection.name}/${record.id}.`
+            t("The content adapter could not resolve {0}/{1}.", [collection.name, record.id])
           );
         }
         if (active) setResolved({ source: record, data, error: "" });
@@ -328,8 +329,8 @@ function Preview({
           <div className={`preview__viewport preview__viewport--${device}`}>
             {error ? (
               <div className="preview__error" role="alert">
-                <strong>The project preview could not be rendered.</strong>
-                <span>{error}</span>
+                <strong>{t("The project preview could not be rendered.")}</strong>
+                <span>{t(error)}</span>
               </div>
             ) : previewData ? (
               <ProjectPreviewFrame
@@ -342,7 +343,7 @@ function Preview({
                 onError={reportRenderError}
               />
             ) : (
-              <div className="preview__loading">Resolving preview data…</div>
+              <div className="preview__loading">{t("Resolving preview data…")}</div>
             )}
           </div>
         </div>
