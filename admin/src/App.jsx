@@ -1,5 +1,5 @@
-import { sentenceLabel, setDefaultLanguage, t } from "./i18n/messages.js";
-import { LanguageSelect, useInterfaceLanguage } from "./i18n/LanguageSelect.jsx";
+import { sentenceLabel, setInterfaceLanguage, t } from "./i18n/messages.js";
+import { useInterfaceLanguage } from "./i18n/LanguageOptions.jsx";
 import { localizeEditorSchema } from "./i18n/schema.js";
 import {
   Check,
@@ -12,8 +12,6 @@ import {
   Eye,
   EyeOff,
   Files,
-  Github,
-  HardDrive,
   Layers3,
   Plus,
   RefreshCw,
@@ -26,6 +24,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -102,8 +101,9 @@ import {
 import { panelsFor } from "./model/views.js";
 import { inspectDeletionUsage, repairDeletionUsage } from "./model/referenceDeletion.js";
 import { ReferenceDeletionDialog } from "./components/Dialogs/ReferenceDeletionDialog.jsx";
+import { AccountMenu } from "./components/AccountMenu/AccountMenu.jsx";
 import { CollectionTable } from "./components/CollectionTable/CollectionTable.jsx";
-import { useAdapterContext } from "./adapters/AdapterContext.jsx";
+import { useAdapter } from "./adapters/AdapterContext.jsx";
 import ConfigurationEditor from "./components/ConfigurationEditor/ConfigurationEditor.jsx";
 import {
   BrandMark,
@@ -121,19 +121,14 @@ import "./App.scss";
 
 export default function App({ PreviewComponent = null, buildSite }) {
   const interfaceLanguage = useInterfaceLanguage();
-  const {
-    adapter: api,
-    session: adapterSession,
-    login: loginAdapter,
-    logout: logoutAdapter
-  } = useAdapterContext();
+  const api = useAdapter();
   const deployment = api.deployment;
   const [skipDeployments, setSkipDeployments] = useState(
     () => deployment?.skip === true
   );
   const [config, setConfig] = useState(null);
-  useEffect(() => {
-    if (config) setDefaultLanguage(config.site?.admin_locale);
+  useLayoutEffect(() => {
+    if (config) setInterfaceLanguage(config.site?.admin_locale);
   }, [config]);
   const [activeCollection, setActiveCollection] = useState("");
   const [items, setItems] = useState([]);
@@ -169,7 +164,6 @@ export default function App({ PreviewComponent = null, buildSite }) {
   const [activeTreeSelection, setActiveTreeSelection] = useState("collection");
   const [confirmation, setConfirmation] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [authenticating, setAuthenticating] = useState(false);
   const [tableSurface, setTableSurface] = useState("table");
   const [previewRevealRequest, setPreviewRevealRequest] = useState(null);
   const [previewRecordDraft, setPreviewRecordDraft] = useState(null);
@@ -196,7 +190,6 @@ export default function App({ PreviewComponent = null, buildSite }) {
   const isTableView = !isSingleton && collection?.views?.list?.type === "table";
   const collectionHasPreview = Boolean(collection && PreviewComponent);
   const nodeTypes = editorSchema?.node_types ?? {};
-  const accountLabel = adapterSession.login ? adapterSession.label : t(adapterSession.label);
   const documentType = collection ? nodeTypes[collection.node_type] : null;
   const documentHasHidden = Boolean(typeField(documentType, "hidden"));
   const treeItems = useMemo(
@@ -390,25 +383,6 @@ export default function App({ PreviewComponent = null, buildSite }) {
       setError(t("Could not publish the site: {0}", [publishError.message || publishError]));
     } finally {
       setPublishing(false);
-    }
-  }
-
-  async function toggleAdapterSession() {
-    if (!adapterSession.authenticationRequired || authenticating) return;
-    setAuthenticating(true);
-    setError("");
-    try {
-      if (adapterSession.authenticated) {
-        await logoutAdapter();
-        return;
-      }
-      const nextSession = await loginAdapter();
-      showToast(t("Signed in as {0}", [nextSession.login || nextSession.label]));
-      if (activeCollection) await loadCollection(activeCollection);
-    } catch (loginError) {
-      setError(loginError.message);
-    } finally {
-      setAuthenticating(false);
     }
   }
 
@@ -2544,7 +2518,6 @@ export default function App({ PreviewComponent = null, buildSite }) {
         </nav>
 
         <div className="topbar__actions">
-          <LanguageSelect />
           <span className={cx("save-state", dirty && "save-state--dirty")}>
             <i />
             {dirty ? t("Unsaved changes") : t("All changes saved")}
@@ -2579,40 +2552,7 @@ export default function App({ PreviewComponent = null, buildSite }) {
               />
             )}
           </div>
-          <button
-            type="button"
-            className={cx(
-              "adapter-account",
-              adapterSession.authenticated && "is-authenticated"
-            )}
-            title={
-              adapterSession.authenticationRequired
-                ? adapterSession.authenticated
-                  ? t("Sign out {0}", [adapterSession.login || accountLabel])
-                  : t("Sign in with GitHub")
-                : accountLabel
-            }
-            aria-label={
-              adapterSession.authenticationRequired
-                ? adapterSession.authenticated
-                  ? t("Sign out {0}", [adapterSession.login || accountLabel])
-                  : t("Sign in with GitHub")
-                : accountLabel
-            }
-            disabled={!adapterSession.authenticationRequired || authenticating}
-            onClick={toggleAdapterSession}
-          >
-            {authenticating ? (
-              <Spinner small />
-            ) : adapterSession.avatarUrl ? (
-              <img src={adapterSession.avatarUrl} alt="" />
-            ) : adapterSession.provider === "github" ? (
-              <Github size={16} />
-            ) : (
-              <HardDrive size={15} />
-            )}
-            <span>{accountLabel}</span>
-          </button>
+          <AccountMenu onError={setError} />
         </div>
       </header>
 

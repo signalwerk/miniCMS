@@ -1,5 +1,5 @@
 import { t } from "../../i18n/messages.js";
-import { useInterfaceLanguage } from "../../i18n/LanguageSelect.jsx";
+import { useInterfaceLanguage } from "../../i18n/LanguageOptions.jsx";
 import { editorLabel } from "../../i18n/schema.js";
 import { useState } from "react";
 import { ConfirmationDialog } from "./Dialogs.jsx";

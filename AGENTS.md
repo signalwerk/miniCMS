@@ -13,10 +13,10 @@ Preserve useful guidance and remove stale information.
 
 - `admin/src/`: React 19 editor. `App.jsx` is the state/UI orchestrator and
   `model/` contains shared content/layout/view helpers.
-- `admin/src/i18n/` owns interface messages and the per-browser language
-  preference. Wrap built-in editor copy with `t()` and add its German message
-  with matching positional placeholders. `site.admin_locale` sets the default
-  for the editor. Project schema labels use a display-only projection with
+- `admin/src/i18n/` owns interface messages. Wrap built-in editor copy with
+  `t()` and add its German message with matching positional placeholders.
+  Sign-in is in English. The editor uses `site.admin_locale`, selected under
+  Settings → Project. Project schema labels use a display-only projection with
   optional `site.admin_labels` overrides. Keep the source schema, record
   content, and `site.locale` out of translated writes.
 - `admin/src/adapters/`: browser persistence boundary. `api.js` consumes the
@@ -617,6 +617,8 @@ grip, and delete action visible while collapsed.
   centered authentication gate until a session exists; do not mount or reveal
   the editor workspace before login. The local API reports
   `authenticationRequired: false` and is immediately usable.
+- The authenticated account initial opens the toolbar menu. Signing out
+  requires choosing its explicit menu action.
 - Typography has exactly three size tokens and three Sass style primitives;
   reuse the `%type-*` placeholders from `styles/_typography.scss`.
 - Import each feature stylesheet from its component entry file. Keep selectors

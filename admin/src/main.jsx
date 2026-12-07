@@ -1,4 +1,4 @@
-import { initializeLanguage, setDefaultLanguage, t } from "./i18n/messages.js";
+import { initializeLanguage, t } from "./i18n/messages.js";
 import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
@@ -46,11 +46,7 @@ function init(options = {}) {
     const root = createRoot(element);
     try {
       const configUrl = bootstrapUrl(options.configUrl);
-      initializeLanguage(
-        element,
-        (configUrl ?? new URL("./cms.config.yml", document.baseURI)).href,
-        options.config?.site?.admin_locale
-      );
+      initializeLanguage(element);
       const suppliedAdapter =
         options.adapter && typeof options.adapter === "object"
           ? options.adapter
@@ -60,7 +56,6 @@ function init(options = {}) {
         (await createAdapter({
           bootstrapConfig: options.config,
           bootstrapUrl: configUrl,
-          onBootstrapConfig: (config) => setDefaultLanguage(config.site?.admin_locale),
           fetchImpl: options.fetchImpl,
           environment: options.environment,
           connectorOptions: options.connectorOptions

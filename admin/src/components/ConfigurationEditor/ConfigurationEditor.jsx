@@ -1,5 +1,5 @@
 import { t } from "../../i18n/messages.js";
-import { LanguageOptions, useInterfaceLanguage } from "../../i18n/LanguageSelect.jsx";
+import { LanguageOptions, useInterfaceLanguage } from "../../i18n/LanguageOptions.jsx";
 import { editorLabel } from "../../i18n/schema.js";
 import {
   ArrowDown,
@@ -1731,7 +1731,7 @@ function SiteEditor({
             placeholder="en"
           />
         </FormField>
-        <FormField label={t("Default interface language")}>
+        <FormField label={t("Interface language")}>
           <SelectInput
             value={site.admin_locale || "en"}
             onChange={(value) => update((next) => {

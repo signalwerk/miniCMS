@@ -3,40 +3,20 @@ import german from "./de.json" with { type: "json" };
 
 const catalogs = { de: german };
 const listeners = new Set();
-let storageKey;
 let languageRoot;
-let defaultLanguage = "en";
-let state = Object.freeze({ language: "en", preference: "" });
+let interfaceLanguage = "en";
 
-function update(preference) {
-  const language = preference || defaultLanguage;
-  if (languageRoot) languageRoot.lang = language;
-  if (state.language === language && state.preference === preference) return;
-  state = Object.freeze({ language, preference });
-  for (const listener of listeners) listener();
-}
-
-function initializeLanguage(root, projectUrl, language) {
+function initializeLanguage(root) {
   languageRoot = root;
-  storageKey = "minicms:interface-language:" + projectUrl;
-  defaultLanguage = isInterfaceLanguage(language) ? language : "en";
-  let stored;
-  try { stored = globalThis.localStorage?.getItem(storageKey); } catch {}
-  update(isInterfaceLanguage(stored) ? stored : "");
+  setInterfaceLanguage("en");
 }
 
-function setDefaultLanguage(language) {
-  defaultLanguage = isInterfaceLanguage(language) ? language : "en";
-  update(state.preference);
-}
-
-function setLanguagePreference(language) {
-  const preference = isInterfaceLanguage(language) ? language : "";
-  try {
-    if (preference) globalThis.localStorage?.setItem(storageKey, preference);
-    else globalThis.localStorage?.removeItem(storageKey);
-  } catch {}
-  update(preference);
+function setInterfaceLanguage(value) {
+  const language = isInterfaceLanguage(value) ? value : "en";
+  if (languageRoot) languageRoot.lang = language;
+  if (interfaceLanguage === language) return;
+  interfaceLanguage = language;
+  for (const listener of listeners) listener();
 }
 
 function subscribeLanguage(listener) {
@@ -44,8 +24,8 @@ function subscribeLanguage(listener) {
   return () => listeners.delete(listener);
 }
 
-function languageState() {
-  return state;
+function getInterfaceLanguage() {
+  return interfaceLanguage;
 }
 
 function translateMessage(language, message, values = []) {
@@ -58,19 +38,18 @@ function translateMessage(language, message, values = []) {
 }
 
 function t(message, values) {
-  return translateMessage(state.language, message, values);
+  return translateMessage(interfaceLanguage, message, values);
 }
 
 function sentenceLabel(label) {
-  return state.language === "en" ? label.toLocaleLowerCase("en") : label;
+  return interfaceLanguage === "en" ? label.toLocaleLowerCase("en") : label;
 }
 
 export {
+  getInterfaceLanguage,
   initializeLanguage,
-  languageState,
   sentenceLabel,
-  setDefaultLanguage,
-  setLanguagePreference,
+  setInterfaceLanguage,
   subscribeLanguage,
   t,
   translateMessage

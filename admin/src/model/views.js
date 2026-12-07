@@ -1,5 +1,5 @@
 import { typeField, typeFields } from "./editor.js";
-import { languageState, t } from "../i18n/messages.js";
+import { getInterfaceLanguage, t } from "../i18n/messages.js";
 import { imageFilename } from "./image.js";
 import {
   hasReferenceValue,
@@ -78,7 +78,7 @@ function displayValue(value, field, relationPresentation) {
   if (field.display === "date" || field.widget === "datetime") {
     const date = new Date(value);
     if (!Number.isNaN(date.getTime())) {
-      const { language } = languageState();
+      const language = getInterfaceLanguage();
       return field.display === "datetime"
         ? date.toLocaleString(language)
         : date.toLocaleDateString(language);

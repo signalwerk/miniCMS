@@ -4,28 +4,31 @@ import { validateSourceConfig } from "../../../core/content.js";
 import german from "./de.json" with { type: "json" };
 import { localizeEditorSchema } from "./schema.js";
 import {
+  getInterfaceLanguage,
   initializeLanguage,
-  languageState,
-  setDefaultLanguage,
-  setLanguagePreference,
+  setInterfaceLanguage,
   t
 } from "./messages.js";
 
-test("the interface follows the project default unless the editor selects a language", () => {
+test("startup uses English and the editor uses the configured interface language", () => {
   const root = {};
-  initializeLanguage(root, "editor-fixture", "de");
+  initializeLanguage(root);
+  assert.equal(root.lang, "en");
+
+  setInterfaceLanguage("de");
+  assert.equal(getInterfaceLanguage(), "de");
   assert.equal(root.lang, "de");
   assert.equal(t("Save"), "Speichern");
   assert.equal(t("{0} saved", ["Studio"]), "Studio gespeichert");
   assert.equal(t("Project-defined label"), "Project-defined label");
 
-  setLanguagePreference("en");
-  setDefaultLanguage("de");
-  assert.deepEqual(languageState(), { language: "en", preference: "en" });
+  setInterfaceLanguage("en");
+  assert.equal(root.lang, "en");
   assert.equal(t("Save"), "Save");
-  setLanguagePreference("");
-  assert.equal(root.lang, "de");
-  setDefaultLanguage(undefined);
+
+  setInterfaceLanguage("de");
+  setInterfaceLanguage(undefined);
+  assert.equal(getInterfaceLanguage(), "en");
   assert.equal(root.lang, "en");
 });
 

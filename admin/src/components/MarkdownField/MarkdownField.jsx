@@ -1,5 +1,5 @@
 import { sentenceLabel, t } from "../../i18n/messages.js";
-import { useInterfaceLanguage } from "../../i18n/LanguageSelect.jsx";
+import { useInterfaceLanguage } from "../../i18n/LanguageOptions.jsx";
 import { isTableCellSelection } from "@blocknote/core";
 import {
   filterSuggestionItems,

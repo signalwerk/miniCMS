@@ -1,20 +1,23 @@
-import { t } from "../../i18n/messages.js";
-import { LanguageSelect, useInterfaceLanguage } from "../../i18n/LanguageSelect.jsx";
+import { setInterfaceLanguage } from "../../i18n/messages.js";
 import { Github, LockKeyhole } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useAdapterContext } from "../../adapters/AdapterContext.jsx";
 import { requiresAdapterLogin } from "../../model/auth.js";
 import { Spinner } from "../Common/Common.jsx";
 import "./AuthenticationGate.scss";
 
 function AuthenticationGate({ children }) {
-  useInterfaceLanguage();
   const { adapter, session, login } = useAdapterContext();
   const [authenticating, setAuthenticating] = useState(false);
   const [error, setError] = useState("");
   const passwordLogin = session.provider === "password";
+  const needsLogin = requiresAdapterLogin(adapter, session);
 
-  if (!requiresAdapterLogin(adapter, session)) return children;
+  useLayoutEffect(() => {
+    if (needsLogin) setInterfaceLanguage("en");
+  }, [needsLogin]);
+
+  if (!needsLogin) return children;
 
   async function signIn(event) {
     event.preventDefault();
@@ -36,18 +39,17 @@ function AuthenticationGate({ children }) {
   }
 
   return (
-    <main className="authentication-gate">
+    <main className="authentication-gate" lang="en">
       <form className="authentication-gate__form" onSubmit={signIn}>
-        <LanguageSelect />
         {passwordLogin && <>
-          <label>{t("Username")}<input name="username" autoComplete="username" required /></label>
-          <label>{t("Password")}<input name="password" type="password" autoComplete="current-password" required /></label>
+          <label>Username<input name="username" autoComplete="username" required /></label>
+          <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
         </>}
         <button type="submit" className="authentication-gate__button" disabled={authenticating}>
           {authenticating ? <Spinner small /> : passwordLogin ? <LockKeyhole size={17} /> : <Github size={17} />}
-          <span>{authenticating ? t("Signing in…") : passwordLogin ? t("Sign in") : t("Sign in with GitHub")}</span>
+          <span>{authenticating ? "Signing in…" : passwordLogin ? "Sign in" : "Sign in with GitHub"}</span>
         </button>
-        {error && <p className="authentication-gate__error" role="alert">{t(error)}</p>}
+        {error && <p className="authentication-gate__error" role="alert">{error}</p>}
       </form>
     </main>
   );

@@ -231,12 +231,10 @@ configuration, content, media, preview code, or site output.
 
 ## Interface language
 
-The miniCMS interface supports English and German. Set `site.admin_locale` to
-`en` or `de`, or choose the default under **Settings → Project**. Existing
-configurations default to English. Editors can choose their own language at
-sign-in or in the toolbar and return to **Project default** at any time.
-The choice is stored in the browser for this project. `site.locale` controls
-the project content and preview language.
+Sign-in is in English. The editor uses the saved project interface language
+under **Settings → Project → Interface language**. That setting is stored as
+`site.admin_locale` and supports `en` and `de`. Projects without a setting
+use English. `site.locale` controls the project content and preview language.
 
 The editor also translates the starter schema's collection and type labels,
 inspector tabs and groups, fields, options, and help text. Override the display
