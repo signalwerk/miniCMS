@@ -60,7 +60,7 @@ The initializer extracts this host page from the README:
   </head>
   <body>
     <div id="root"></div>
-    <script src="https://rawcdn.githack.com/signalwerk/miniCMS/b9d4b33/minicms.js"></script>
+    <script src="https://rawcdn.githack.com/signalwerk/miniCMS/89a22d1/minicms.js"></script>
     <script>
       miniCMS.init({
         target: "#root",
